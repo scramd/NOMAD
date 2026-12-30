@@ -6,7 +6,7 @@
 # gradle.properties turns the Gradle daemon off, so each build frees its memory at the end.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-lockdir="${NNOMM_LOCK_DIR:-/tmp/nnomm-build-locks}"
+lockdir="${NOMAD_LOCK_DIR:-/tmp/nomad-build-locks}"
 mkdir -p "$lockdir"
 waited=0
 while true; do

@@ -1,4 +1,4 @@
-rootProject.name = "NNOMM"
+rootProject.name = "NOMAD"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

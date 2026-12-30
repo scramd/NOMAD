@@ -31,10 +31,10 @@ dependencies {
     testImplementation(libs.core.coroutines.test)
 }
 
-// Deliberately separate from unit tests; set NNOMM_HOME to ~/nnomm-sandbox/home.
+// Deliberately separate from unit tests; set NOMAD_HOME to ~/nomad-sandbox/home.
 tasks.register<JavaExec>("realRegistryCheck") {
     classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("nnomm.core.io.real.IntegrationCheckKt")
+    mainClass.set("nomad.core.io.real.IntegrationCheckKt")
     javaLauncher.set(
         javaToolchains.launcherFor {
             languageVersion.set(JavaLanguageVersion.of(25))
@@ -60,30 +60,30 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
 // Exhaustive interruption runs are explicit; ordinary tests retain focused fault cases.
 val crashTests =
     listOf(
-        "nnomm.core.LoaderRecoveryMatrixTest.*",
-        "nnomm.core.LoaderOwnershipV2Test.crashMatrixWithHandChanges",
-        "nnomm.core.LoaderOwnershipRegressionTest.crashMatrix",
-        "nnomm.core.LoaderOwnershipRegressionTest.crashesDuringRecoveryReplayPromotionEvidence",
-        "nnomm.core.DoorstopRepairOrderTest.independentEditorMatrix",
-        "nnomm.core.EntryAttackTest.fineGrainedSwapCrashMatrix",
-        "nnomm.core.LoaderPartialPlacementTest.reviewEveryPerFileCrashKeepsPreexistingPlayerFiles",
-        "nnomm.core.ReviewProbeTest.storePromotionRollsBackAtEveryMutationBoundary",
-        "nnomm.core.ReviewProbeTest.configTransitionRollsBackWithPlugins",
-        "nnomm.core.ReviewProbeTest.interruptedAdoptionIsRepeatableWithoutGameMutation",
+        "nomad.core.LoaderRecoveryMatrixTest.*",
+        "nomad.core.LoaderOwnershipV2Test.crashMatrixWithHandChanges",
+        "nomad.core.LoaderOwnershipRegressionTest.crashMatrix",
+        "nomad.core.LoaderOwnershipRegressionTest.crashesDuringRecoveryReplayPromotionEvidence",
+        "nomad.core.DoorstopRepairOrderTest.independentEditorMatrix",
+        "nomad.core.EntryAttackTest.fineGrainedSwapCrashMatrix",
+        "nomad.core.LoaderPartialPlacementTest.reviewEveryPerFileCrashKeepsPreexistingPlayerFiles",
+        "nomad.core.ReviewProbeTest.storePromotionRollsBackAtEveryMutationBoundary",
+        "nomad.core.ReviewProbeTest.configTransitionRollsBackWithPlugins",
+        "nomad.core.ReviewProbeTest.interruptedAdoptionIsRepeatableWithoutGameMutation",
     )
 
 // Keep machine-dependent time budgets out of the ordinary correctness checks.
 val performanceTests =
     listOf(
-        "nnomm.core.ReviewRegressionTest.library300Benchmark",
-        "nnomm.core.Review6ProbeTest.switchCostWithLargeStore",
-        "nnomm.core.Review6ProbeTest.explicitTakeoverCostWithLargeStore",
+        "nomad.core.ReviewRegressionTest.library300Benchmark",
+        "nomad.core.Review6ProbeTest.switchCostWithLargeStore",
+        "nomad.core.Review6ProbeTest.explicitTakeoverCostWithLargeStore",
     )
 
 tasks.test {
     inputs.property(
         "otherVolume",
-        providers.environmentVariable("NNOMM_TEST_OTHER_VOLUME").orElse(""),
+        providers.environmentVariable("NOMAD_TEST_OTHER_VOLUME").orElse(""),
     )
     filter { (crashTests + performanceTests).forEach { excludeTestsMatching(it) } }
     testLogging.events("failed", "skipped")

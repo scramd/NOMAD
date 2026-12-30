@@ -16,11 +16,11 @@ plugins {
 }
 
 // The version of local builds. A release build gets the version of its tag from release.yaml
-// (-PnnommVersion=0.2.0 or -PnnommVersion=0.2.0-beta.1), so the tag and the app always agree.
-val appVersion = providers.gradleProperty("nnommVersion").orNull ?: "0.1.2"
+// (-PnomadVersion=0.2.0 or -PnomadVersion=0.2.0-beta.1), so the tag and the app always agree.
+val appVersion = providers.gradleProperty("nomadVersion").orNull ?: "0.2.0"
 val appVersionParts =
     Regex("""(\d+)\.(\d+)\.(\d+)(-beta\.\d+)?""").matchEntire(appVersion)
-        ?: error("NNOMM version '$appVersion' must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta.N")
+        ?: error("NOMAD version '$appVersion' must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta.N")
 // On Windows, jpackage and Nucleus accept only numbers, and rpm allows no dash; electron-builder
 // needs a semver version. So a test version of 0.2.0 is packaged as 0.2.0 there; the installer of
 // the same version replaces it (electron-builder's MSI allows same-version upgrades). The other
@@ -94,14 +94,14 @@ kotlin {
 }
 
 buildkonfig {
-    packageName = "nnomm.app"
+    packageName = "nomad.app"
     defaultConfigs {
         buildConfigField(FieldSpec.Type.STRING, "VERSION", appVersion)
     }
 }
 
 nucleus.application {
-    mainClass = "nnomm.app.MainKt"
+    mainClass = "nomad.app.MainKt"
     // Package and run with the toolchain JDK. The default is JAVA_HOME, and an older JDK
     // there gives an app that cannot load its own classes.
     javaHome =
@@ -139,22 +139,22 @@ nucleus.application {
             "jdk.unsupported"
         )
         
-        appName = "NNOMM"
-        packageName = "NNOMM"
+        appName = "NOMAD"
+        packageName = "NOMAD"
         packageVersion = appVersion
-        vendor = "NNOMM"
+        vendor = "NOMAD"
         description = "Mod manager for Nuclear Option"
 
         artifactName = $$"${name}-${version}-${os}-${arch}.${ext}"
 
         cleanupNativeLibs = true
         enableAotCache = false
-        homepage = "https://github.com/scramd/NNOMM"
+        homepage = "https://github.com/scramd/NOMAD"
         compressionLevel = CompressionLevel.Normal
         fileAssociation(
             mimeType = "application/nommpack",
             extension = "nommpack",
-            description = "NNOMM modpack",
+            description = "NOMAD modpack",
             linuxIconFile = project.file("icons/icon.png"),
             windowsIconFile = project.file("icons/icon.ico"),
             macOSIconFile = project.file("icons/icon.icns"),
@@ -163,8 +163,8 @@ nucleus.application {
             packageVersion = numericPackageVersion
             msiPackageVersion = numericPackageVersion
             exePackageVersion = numericPackageVersion
-            upgradeUuid = "b0eccd25-0931-477e-8ff4-c6693ee69964"
-            menuGroup = "NNOMM"
+            upgradeUuid = "83bf4d7e-3e36-4b53-a5c9-008c631a3640"
+            menuGroup = "NOMAD"
             shortcut = true
             iconFile.set(project.file("icons/icon.ico"))
             nsis {
@@ -179,7 +179,8 @@ nucleus.application {
         linux {
             rpmPackageVersion = numericPackageVersion
             shortcut = true
-            packageName = "nnomm"
+            packageName = "nuclear-option-nomad"
+            startupWMClass = "NOMAD" // Tao uses the application name, not the Kotlin main class.
             appCategory = "Utility"
             debMaintainer = "clankagent <${authorEmail}>"
             iconFile.set(project.file("icons/icon.png"))
@@ -199,7 +200,7 @@ nucleus.application {
         }
 
         macOS {
-            bundleID = "io.github.scramd.nnomm"
+            bundleID = "io.github.scramd.nomad"
         }
 
         publish {
@@ -207,7 +208,7 @@ nucleus.application {
             github {
                 enabled = true
                 owner = "scramd"
-                repo = "NNOMM"
+                repo = "NOMAD"
                 token = System.getenv("GITHUB_TOKEN")
                 channel = ReleaseChannel.Latest
                 releaseType = ReleaseType.Release
@@ -234,7 +235,7 @@ tasks.register<JavaExec>("renderShots") {
     description = "Render registered Compose states with CPU Skia, without a window"
     dependsOn("jvmMainClasses")
     classpath = files(jvmMainCompilation.output.allOutputs, configurations.getByName("jvmRuntimeClasspath"))
-    mainClass.set("nnomm.ui.shots.RenderShotsKt")
+    mainClass.set("nomad.ui.shots.RenderShotsKt")
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)); vendor.set(JvmVendorSpec.JETBRAINS) })
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("java.awt.headless", "true")
