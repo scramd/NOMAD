@@ -1,4 +1,4 @@
-// Fake data for the NNOMM mock. Nothing here is read from the game, the registry or Steam.
+// Fake data for the NOMAD mock. Nothing here is read from the game, the registry or Steam.
 const GAME_VERSION = '0.34.6';
 
 // m(id, name, author, desc, tags, downloads, updatedDaysAgo, addedDaysAgo, version, sizeKb, extra)
@@ -72,8 +72,8 @@ inst('harrier-kai', true); inst('vortex', false); inst('warthog', true); inst('l
 inst('cockpit-shake', true); inst('free-cam', true); inst('hud-scale', false); inst('better-flares', true); inst('tower-voice', false);
 inst('fuel-planner', false); inst('tracers', false, { problem: 'missing' }); inst('g-meter', false);
 // two mods that are not in the registry: added from a file
-MODS.push({ id: 'local-testhud', name: 'TestHud', author: 'TestHud.dll', file: 'TestHud.dll', desc: 'You added this mod from a file. It is not in the registry, so NNOMM cannot look for updates.', tags: [], dl: 0, upd: 2, added: 2, v: '0.0.3', size: 18, type: 'plugin', side: 'client', game: GAME_VERSION, deps: [], conflicts: [], img: false, local: true });
-MODS.push({ id: 'local-skin', name: 'Squadron Skins', author: 'squadron-skins.zip', file: 'squadron-skins.zip', desc: 'You added this mod from a file. It is not in the registry, so NNOMM cannot look for updates.', tags: [], dl: 0, upd: 26, added: 26, v: '1.0', size: 9400, type: 'addon', side: 'client', game: GAME_VERSION, deps: [], conflicts: [], img: false, local: true });
+MODS.push({ id: 'local-testhud', name: 'TestHud', author: 'TestHud.dll', file: 'TestHud.dll', desc: 'You added this mod from a file. It is not in the registry, so NOMAD cannot look for updates.', tags: [], dl: 0, upd: 2, added: 2, v: '0.0.3', size: 18, type: 'plugin', side: 'client', game: GAME_VERSION, deps: [], conflicts: [], img: false, local: true });
+MODS.push({ id: 'local-skin', name: 'Squadron Skins', author: 'squadron-skins.zip', file: 'squadron-skins.zip', desc: 'You added this mod from a file. It is not in the registry, so NOMAD cannot look for updates.', tags: [], dl: 0, upd: 26, added: 26, v: '1.0', size: 9400, type: 'addon', side: 'client', game: GAME_VERSION, deps: [], conflicts: [], img: false, local: true });
 MOD['local-testhud'] = MODS[MODS.length - 2]; MOD['local-skin'] = MODS[MODS.length - 1];
 inst('local-testhud', true, { source: 'local' }); inst('local-skin', false, { source: 'local' });
 // profile contents
@@ -127,35 +127,35 @@ const JOIN_MODES = [
 const SETTINGS = [
   { cat: 'game', key: 'gamePath', label: 'Game folder', help: 'Nuclear Option 0.34.6 found here.', type: 'path', val: 'D:\\SteamLibrary\\steamapps\\common\\Nuclear Option', actions: ['Find again', 'Choose folder'] },
   { cat: 'game', key: 'launchArgs', label: 'Start options', help: 'Extra options for the game, for example -screen-fullscreen 0.', type: 'text', val: '', placeholder: 'none', ov: true },
-  { cat: 'game', key: 'onLaunch', label: 'When the game starts', type: 'select', val: 'Keep NNOMM open', options: ['Keep NNOMM open', 'Minimise NNOMM', 'Close NNOMM'], ov: true },
-  { cat: 'game', key: 'loader', label: 'Mod loader', help: 'BepInEx 5.4.23.4, installed by NNOMM. Mods cannot run without it. NNOMM installs it when you turn on your first mod, and tells you.', type: 'actions', actions: ['Repair'] },
+  { cat: 'game', key: 'onLaunch', label: 'When the game starts', type: 'select', val: 'Keep NOMAD open', options: ['Keep NOMAD open', 'Minimise NOMAD', 'Close NOMAD'], ov: true },
+  { cat: 'game', key: 'loader', label: 'Mod loader', help: 'BepInEx 5.4.23.4, installed by NOMAD. Mods cannot run without it. NOMAD installs it when you turn on your first mod, and tells you.', type: 'actions', actions: ['Repair'] },
   { cat: 'game', key: 'console', label: 'Show the mod log window while the game runs', help: 'A text window with messages from mods. Useful when a mod fails.', type: 'toggle', val: false, ov: true },
 
-  { cat: 'mods', key: 'checkUpdates', label: 'Read the registry for new mods and updates', type: 'select', val: 'When NNOMM starts', options: ['When NNOMM starts', 'Every hour while NNOMM is open', 'Only when I ask'] },
+  { cat: 'mods', key: 'checkUpdates', label: 'Read the registry for new mods and updates', type: 'select', val: 'When NOMAD starts', options: ['When NOMAD starts', 'Every hour while NOMAD is open', 'Only when I ask'] },
   { cat: 'mods', key: 'onUpdate', label: 'When a mod has an update', type: 'select', val: 'Tell me', options: ['Tell me', 'Update by itself'], ov: true },
   { cat: 'mods', key: 'prerelease', label: 'Offer test versions of mods', help: 'Authors mark some versions as pre-release. They can be unstable.', type: 'toggle', val: false },
   { cat: 'mods', key: 'keepOld', label: 'Keep the version before an update', help: 'You can go back to it from the mod page.', type: 'select', val: '1 version', options: ['None', '1 version', '3 versions'] },
   { cat: 'mods', key: 'autoDeps', label: 'Install mods that a mod needs', help: 'For example Blueprinter for add-on aircraft.', type: 'toggle', val: true },
   { cat: 'mods', key: 'warnOld', label: 'Mark mods made for an older game version', help: 'A mark is not proof that the mod is broken.', type: 'toggle', val: true },
 
-  { cat: 'profiles', key: 'showProfiles', label: 'Show profiles in the sidebar', help: 'With this off NNOMM uses the Default profile and you have one mod list.', type: 'toggle', val: true },
+  { cat: 'profiles', key: 'showProfiles', label: 'Show profiles in the sidebar', help: 'With this off NOMAD uses the Default profile and you have one mod list.', type: 'toggle', val: true },
   { cat: 'profiles', key: 'ownSettings', label: 'New profiles keep their own mod settings', help: 'Mod settings are the values you change with F1 in the game. With this off all profiles share them.', type: 'toggle', val: false },
   { cat: 'profiles', key: 'newFrom', label: 'A new profile starts', type: 'select', val: 'With all mods off', options: ['With all mods off', 'As a copy of the current profile'] },
-  { cat: 'profiles', key: 'tempKeep', label: 'Remove temporary server profiles', help: 'NNOMM makes a temporary profile when you join a server that needs mods. If NNOMM is closed at that time, it removes the profile at its next start.', type: 'select', val: 'When the game closes', options: ['When the game closes', 'After 7 days'] },
+  { cat: 'profiles', key: 'tempKeep', label: 'Remove temporary server profiles', help: 'NOMAD makes a temporary profile when you join a server that needs mods. If NOMAD is closed at that time, it removes the profile at its next start.', type: 'select', val: 'When the game closes', options: ['When the game closes', 'After 7 days'] },
   { cat: 'profiles', key: 'ownSettingsP', label: 'This profile keeps its own mod settings', type: 'toggle', val: false, ov: true, profileOnly: true },
 
-  { cat: 'browse', key: 'sources', label: 'Registries', help: 'NNOMM reads the mods you can install from these addresses.', type: 'sources' },
+  { cat: 'browse', key: 'sources', label: 'Registries', help: 'NOMAD reads the mods you can install from these addresses.', type: 'sources' },
   { cat: 'browse', key: 'hideServer', label: 'Hide mods that are only for servers', type: 'toggle', val: true },
 
   { cat: 'servers', key: 'showServers', label: 'Show Servers in the sidebar', help: 'Turn this off if you do not use the server list.', type: 'toggle', val: true },
-  { cat: 'servers', key: 'joinHelper', label: 'Join helper', help: 'The game cannot join a server from outside by itself. NNOMM installs the small helper mod NOSMR the first time you join from here, and keeps it up to date.', type: 'info' },
+  { cat: 'servers', key: 'joinHelper', label: 'Join helper', help: 'The game cannot join a server from outside by itself. NOMAD installs the small helper mod NOSMR the first time you join from here, and keeps it up to date.', type: 'info' },
   { cat: 'servers', key: 'joinMods', label: 'How to join a server that needs mods', help: 'You can still pick another way for one join, with the arrow beside the Join button.', type: 'select', val: JOIN_MODES[0][1], options: JOIN_MODES.map(m => m[1]) },
   { cat: 'servers', key: 'pingYellow', label: 'Ping is yellow from', type: 'select', val: '100 ms', options: ['Never', '80 ms', '100 ms', '150 ms'] },
   { cat: 'servers', key: 'pingRed', label: 'Ping is red from', type: 'select', val: '200 ms', options: ['Never', '150 ms', '200 ms', '300 ms'] },
   { cat: 'servers', key: 'srvRefresh', label: 'Refresh the list', type: 'select', val: 'Every 30 seconds', options: ['Every 15 seconds', 'Every 30 seconds', 'Only when I ask'] },
   { cat: 'servers', key: 'clearFav', label: 'Favourites and recent servers', help: '2 favourites, 2 recent.', type: 'actions', actions: ['Clear recent', 'Clear favourites'] },
 
-  { cat: 'storage', key: 'store', label: 'Where NNOMM keeps mod files', help: 'Each version of a mod is stored once here, also when several profiles use it. 438 MB used.', type: 'path', val: 'C:\\Users\\you\\AppData\\Roaming\\NNOMM\\mods', actions: ['Move', 'Open'] },
+  { cat: 'storage', key: 'store', label: 'Where NOMAD keeps mod files', help: 'Each version of a mod is stored once here, also when several profiles use it. 438 MB used.', type: 'path', val: 'C:\\Users\\you\\AppData\\Roaming\\NOMAD\\mods', actions: ['Move', 'Open'] },
   { cat: 'storage', key: 'cache', label: 'Downloaded files that are no longer in use', help: '212 MB. Old versions that no profile uses.', type: 'actions', actions: ['Clear'] },
 
   { cat: 'look', key: 'theme', label: 'Theme', type: 'select', val: 'Dark', options: ['Same as Windows', 'Dark', 'Light'] },
@@ -163,17 +163,17 @@ const SETTINGS = [
   { cat: 'look', key: 'textSize', label: 'Text size', type: 'select', val: '100%', options: ['90%', '100%', '110%', '125%'] },
   { cat: 'look', key: 'motion', label: 'Animations', type: 'select', val: 'Same as Windows', options: ['Same as Windows', 'On', 'Off'] },
   { cat: 'look', key: 'tileSkipNuclear', label: 'Leave out "Nuclear" in mod letters', help: 'Mods without a picture show two letters from their name. Many names start with Nuclear. With this on, NuclearMapTrails shows MT, not NM. NuclearMinimap keeps NM.', type: 'toggle', val: false },
-  { cat: 'look', key: 'startPage', label: 'NNOMM opens on', type: 'select', val: 'The page I used last', options: ['The page I used last', 'Browse', 'Library'] },
+  { cat: 'look', key: 'startPage', label: 'NOMAD opens on', type: 'select', val: 'The page I used last', options: ['The page I used last', 'Browse', 'Library'] },
 
   { cat: 'keys', key: 'keys', type: 'keys' },
 
-  { cat: 'app', key: 'appUpdate', label: 'Update NNOMM', help: 'Version 0.1.0. You have the newest version.', type: 'select', val: 'Tell me', options: ['By itself', 'Tell me', 'Never'], actions: ['Look now'] },
-  { cat: 'app', key: 'channel', label: 'Get test versions of NNOMM', type: 'toggle', val: false },
-  { cat: 'app', key: 'logs', label: 'Problem report', help: 'A text file with your mod list, versions and the last game log. NNOMM shows it to you before you send it to anyone.', type: 'actions', actions: ['Copy report', 'Open log folder'] },
-  { cat: 'app', key: 'credits', label: 'About', help: 'NNOMM is a fork of NOMM by Combat787 (MIT licence). The mod list is NOMNOM by KopterBuzz.', type: 'actions', actions: ['Licences'] },
+  { cat: 'app', key: 'appUpdate', label: 'Update NOMAD', help: 'Version 0.1.0. You have the newest version.', type: 'select', val: 'Tell me', options: ['By itself', 'Tell me', 'Never'], actions: ['Look now'] },
+  { cat: 'app', key: 'channel', label: 'Get test versions of NOMAD', type: 'toggle', val: false },
+  { cat: 'app', key: 'logs', label: 'Problem report', help: 'A text file with your mod list, versions and the last game log. NOMAD shows it to you before you send it to anyone.', type: 'actions', actions: ['Copy report', 'Open log folder'] },
+  { cat: 'app', key: 'credits', label: 'About', help: 'NOMAD is based on NOMM by Combat787 (MIT licence). The mod list is NOMNOM by KopterBuzz.', type: 'actions', actions: ['Licences'] },
 
-  { cat: 'danger', key: 'dzSettings', label: 'Reset all NNOMM settings', help: 'Mods and profiles stay.', type: 'actions', actions: ['Reset settings'], danger: true },
-  { cat: 'danger', key: 'dzAll', label: 'Remove all mods and the mod loader', help: 'The game goes back to its plain state. NNOMM keeps your profiles, so you can install everything again.', type: 'actions', actions: ['Remove everything'], danger: true },
+  { cat: 'danger', key: 'dzSettings', label: 'Reset all NOMAD settings', help: 'Mods and profiles stay.', type: 'actions', actions: ['Reset settings'], danger: true },
+  { cat: 'danger', key: 'dzAll', label: 'Remove all mods and the mod loader', help: 'The game goes back to its plain state. NOMAD keeps your profiles, so you can install everything again.', type: 'actions', actions: ['Remove everything'], danger: true },
 ];
 const CATS = [['game', 'Game'], ['mods', 'Mods and updates'], ['profiles', 'Profiles'], ['browse', 'Registry'], ['servers', 'Servers'], ['storage', 'Storage'], ['look', 'Appearance'], ['keys', 'Keyboard'], ['app', 'About and updates'], ['danger', 'Danger zone']];
 const KEYS = [['Search or run a command', 'Ctrl K'], ['Start the game', 'Ctrl Enter'], ['Find on this page', '/'], ['Move in a list', 'Up, Down'], ['Turn the mod on or off', 'Space'], ['Open details', 'Enter'], ['Select a range', 'Shift click'], ['Select all', 'Ctrl A'], ['Remove the selected mods', 'Delete'], ['Undo', 'Ctrl Z'], ['Close a panel or window', 'Esc'], ['Confirm a window', 'Enter'], ['Browse, Library, Servers', 'Ctrl 1, 2, 3'], ['Settings', 'Ctrl ,']];

@@ -1,12 +1,12 @@
-# NNOMM design
+# NOMAD design
 
-NNOMM ("New Nuclear Option Mod Manager") is a desktop mod manager for the game Nuclear Option. It is a fork of NOMM by Combat787, on the same stack (Kotlin, Compose Desktop), with the UI, the interactions and the settings redone.
+NOMAD ("Nuclear Option Mod Archive & Deployment") is a desktop mod manager for the game Nuclear Option. It grew out of NNOMM, a fork of NOMM by Combat787, on the same stack (Kotlin, Compose Desktop), with the UI, the interactions and the settings redone.
 
 This file says what to build. The mock in `design/mock/` shows it: it is the agreed design, and the Kotlin app reproduces its look, its behaviour and its wording. Where this file and the mock disagree, the mock wins, except for the points under "Not in the first version".
 
 ## The mock
 
-- `design/mock/nnomm-mock.html`: one self-contained page with invented data. Open it in a browser. Add `#fill=1` to the address for the full window size.
+- `design/mock/nomad-mock.html`: one self-contained page with invented data. Open it in a browser. Add `#fill=1` to the address for the full window size.
 - `design/mock/shots/*.png`: pictures of every screen and state (1360 x 860, some at 760 px width).
 - `design/mock/src/`: `data.js` (invented mods, servers, profiles and mock settings), `core.js` (state and rules), `views.js` (screens), `app.js` (dialogs, command search, actions, keyboard), `styles.css` (all sizes, colours and spacing), `selftest.js` (the expected result of each action).
 - The row of buttons under the window is not part of the app. It switches states: first start, mod list loading, no connection, no mods yet, game is running, a dragged file, a modpack import, light theme.
@@ -45,12 +45,12 @@ Sizes that matter: title bar 38 px, sidebar 216 px (52 px icon rail in a narrow 
 
 ## Model
 
-- **Installed mods** are stored once per version in NNOMM's own store. The Library lists every installed mod.
-- **A profile** is a list of mods that are on, with the version of each. There is always a profile `Default`. A player can ignore profiles and can hide them (then NNOMM uses Default).
+- **Installed mods** are stored once per version in NOMAD's own store. The Library lists every installed mod.
+- **A profile** is a list of mods that are on, with the version of each. There is always a profile `Default`. A player can ignore profiles and can hide them (then NOMAD uses Default).
 - **A modpack** is a profile that you can share as a file. An import shows a preview first and makes a new profile by default. A file inside a pack that is not from the registry is off by default and gets a warning. A pack can carry an address where its newer versions appear.
 - **Uninstall** removes a mod from the Library and all profiles, with Undo. Stored copies remain on disk.
 - First-start takeover leaves the original files in place. Applying a profile, launching the game, repair and recovery can write to the game folder.
-- While the game runs, NNOMM defers mod changes until it observes the game exit.
+- While the game runs, NOMAD defers mod changes until it observes the game exit.
 - No confirm dialogs for things that Undo can reverse. Confirm only the actions in the danger zone.
 
 ## Screens
@@ -69,7 +69,7 @@ Read the mock for the details. The points below are the rules that are easy to m
 - A profile in the sidebar: Use this profile, Play with this profile ("Play" on the profile in use; not while the game runs or starts), Rename (in place: the name becomes a text field), Make a copy, Share as a modpack, Settings for this profile, See what changes (a pack with a newer version), Follow a modpack address or Change the update address, Stop following this pack, Move up, Move down, Delete. Every item has an icon. Profiles can also be dragged to a new place in the list. On the Profiles heading and beside the profiles: New profile and Import a modpack.
 - The Play button: its menu (Play without mods, the game folder, the mod log). In the narrow rail this is the only way to that menu.
 
-**Settings.** Categories on the left, a search, a danger zone. "All profiles" and a selector for one profile: in the view of one profile, only the settings that can differ are shown, and a setting is locked until "Change for this profile". The app uses [settings.json](../core/src/main/resources/nnomm/settings.json) for setting definitions. The mock's `SETTINGS` list is older.
+**Settings.** Categories on the left, a search, a danger zone. "All profiles" and a selector for one profile: in the view of one profile, only the settings that can differ are shown, and a setting is locked until "Change for this profile". The app uses [settings.json](../core/src/main/resources/nomad/settings.json) for setting definitions. The mock's `SETTINGS` list is older.
 
 **First start, empty, loading, offline.** Each has its own state with a next action. Offline shows the saved list with a notice.
 
@@ -84,7 +84,7 @@ Read the mock for the details. The points below are the rules that are easy to m
 ## Data that exists
 
 - **Registry (NOMNOM)**, `https://kopterbuzz.github.io/NOMNOM/manifest/manifest.json`, about 277 mods. Per mod: id, displayName, description, tags, authors, GitHub owner and repository, downloadCount, sometimes an image (about 40 mods), sometimes client or server. Per version ("artifact"): version, category (release, preRelease), type (plugin, addon), gameVersion, download address, hash, dependencies, incompatibilities, extends. Every add-on extends another mod.
-- **Tags are untidy**: "mod" on most mods, mixed case, author names as tags. NNOMM merges case, drops "mod" and hides author tags.
+- **Tags are untidy**: "mod" on most mods, mixed case, author names as tags. NOMAD merges case, drops "mod" and hides author tags.
 - **Dates and sizes** are not in the registry. A HEAD request on a version's download address gives its size and date. Ask once per version and keep the result.
 - **Readmes** come from `https://raw.githubusercontent.com/<owner>/<repo>/HEAD/README.md` (and the other usual names), loaded when the player opens "Readme" and kept for offline use. This address has no hourly limit like the GitHub API. Relative picture and link addresses resolve against the repository. About 245 of 259 mod repositories have one (November 2026).
 - **Release notes** come from `https://github.com/<owner>/<repo>/releases.atom` (the newest 10 releases, no account needed), loaded when the player opens "What's new" and kept. Do not use the GitHub API without a token: it allows 60 requests per hour.

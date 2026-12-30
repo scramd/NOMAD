@@ -1,10 +1,10 @@
-# NNOMM status
+# NOMAD status
 
 ## 2026-12-30: development branch
 
-The published 0.1.2-beta.1 is a test release on both platforms. **0.2.0 is planned, not published.** The plan is one normal release with Windows stable and [Linux support in beta](../docs/linux.md). Linux users will not need the test update channel. The development branch adds native Linux support alongside Proton and [temporary agent access](../docs/agent-access.md).
+The last NNOMM release 0.1.2-beta.1 is a test release on both platforms. **0.2.0 is planned, not published.** The plan is one normal release with Windows stable and [Linux support in beta](../docs/linux.md). Linux users will not need the test update channel. The development branch adds native Linux support alongside Proton and [temporary agent access](../docs/agent-access.md).
 
-Local checks on the development branch:
+Local checks before the rename from NNOMM:
 
 | Platform | Normal core tests | Compose UI | Crash tests | Performance tests |
 | --- | --- | --- | --- | --- |
@@ -26,17 +26,17 @@ These checks do not prove that the packaged window routes keys correctly or that
 - **Screens:** the window with its own title bar, sidebar, Play box, command search (Ctrl K), light and dark theme, narrow layout; Browse (registry, filters, search with match reasons, grid and list, the three rows on top, the state button per mod); Library (table, quick filters, selection and bulk actions, problem badges with fixes, Undo, keyboard, Add from a file, file drop); the mod panel (About, Readme from the GitHub repository, What's new from the release feed, Needs, per-profile switches and versions); Settings (search, profile selector, per-profile values, danger zone); dialogs (command search, pack import and update, new profile, share, rename, licences, the broken-mod test); first start, empty, loading and offline states; the download queue. Servers says "Coming later".
 - **Real data and files:** the NOMNOM registry with a saved copy for offline use, sizes and dates from HEAD requests, release notes from `releases.atom`, readmes from raw.githubusercontent.com, tag cleaning; verified downloads, one stored copy per version, per-profile versions, packs (share, import with preview, follow an address), the mod loader installed when the first mod is turned on, Play through Steam and Play without mods.
 - **The player's files:** first start previews the selected folder. Confirming takeover copies existing mods without changing the game folder. Play can apply mods, install the loader and set the BepInEx console preference. Play without mods temporarily changes the loader configuration. Deferred changes can apply on observed exit. The journal recovers each entry separately, not the whole profile at once. See [file safety](../core/IO.md).
-- **Remove all mods:** removes every mod from the Library and every profile, including local and taken-over mods. It keeps profiles, settings and stored copies. Only unchanged loader files owned by this NNOMM home are eligible for removal.
+- **Remove all mods:** removes every mod from the Library and every profile, including local and taken-over mods. It keeps profiles, settings and stored copies. Only unchanged loader files owned by this NOMAD home are eligible for removal.
 
 ## Upstream NOMM
 
-NNOMM started at upstream NOMM 5.5.0 and is merged with upstream 5.6.0 (`8786356`, merge `249c469`), without its tag. Its changes were carried over by hand where they apply: an update keeps a mod's disabled state, download progress and Cancel, and the Flatpak settings. NNOMM keeps its own version and changelog. How to sync next time: the "Syncing with upstream NOMM" section in `AGENTS.md`.
+NOMAD started at upstream NOMM 5.5.0 and is merged with upstream 5.6.0 (`8786356`, merge `249c469`), without its tag. Its changes were carried over by hand where they apply: an update keeps a mod's disabled state, download progress and Cancel, and the Flatpak settings. NOMAD keeps its own version and changelog. How to sync next time: the "Syncing with upstream NOMM" section in `AGENTS.md`.
 
 ## November 2026 review and test history
 
 The first version was checked on Linux in a sandbox and then on Windows 11 against game copies. The [first Windows run](WINDOWS-RESULTS.md) on 2026-11-12 recorded 385 of 405 core tests passing and all 24 UI tests passing. The owner reported normal Windows use including Steam Play from 2026-11-13. On 2026-11-15 the Linux record was 449 normal core tests, 11 separate crash tests and 41 UI tests passing. These results refer to the builds tested then.
 
-The first two test releases were 0.1.0-beta.1 on 2026-11-15 and 0.1.2-beta.1 on 2026-11-22.
+The two NNOMM test releases were 0.1.0-beta.1 on 2026-11-15 and 0.1.2-beta.1 on 2026-11-22.
 
 Every part was reviewed by an Opus agent and a Sol agent, then fixed, several rounds deep: the core, the kit, each page, the real IO (five safety reviews), two acceptance checks against the owner's requirements, and closing checks of each later fix round. The review notes are in `design/notes/` and the core's `*FIXES*.md` and `REAL-IO-ROUND*.md` files.
 
@@ -49,9 +49,9 @@ The November 2026 review recorded the following limits. Use the [Windows checkli
 - Loader changes recheck each file before its rename; another program can still change it in the instant between the check and rename. See `core/IO.md`.
 
 - The November Windows run did not verify automatic updates, an install for all users, display scaling other than 100 %, a second Steam library, settings and game on different drives, file drop, or unusual Doorstop and interrupted loader cases.
-- A hostile 7z file can make the unpacker use much memory before NNOMM's size limit applies. Registry downloads are checked against the registry's hash first.
-- A game version with a letter at its end (for example `0.35.0b`) shows as unknown; NNOMM then compares with the newest game version the registry names.
-- NNOMM and NOMM both register the `.nommpack` file type. The program installed last owns it, and uninstalling that program leaves the file type without a program until the other one is repaired.
+- A hostile 7z file can make the unpacker use much memory before NOMAD's size limit applies. Registry downloads are checked against the registry's hash first.
+- A game version with a letter at its end (for example `0.35.0b`) shows as unknown; NOMAD then compares with the newest game version the registry names.
+- NOMAD, NNOMM and NOMM all register the `.nommpack` file type. The program installed last owns it, and uninstalling that program leaves the file type without a program until another installation is repaired.
 - Repair of the mod loader works only for BepInEx 5.4.23.4. A game folder with another version (5.4.23.5 was seen in a real install) is used as it is.
 - When a mod change fails because of a locked file or a junction, a toast names the mod, but the Problems filter of the Library still shows 0.
 - Arrow keys of the number pad do not move a selection.
@@ -82,7 +82,7 @@ The November 2026 review recorded the following limits. Use the [Windows checkli
   files under `BepInEx/core`) block Install and Play before launch. Foreign-file
   guidance does not blame the player. A present incomplete loader with changed
   binaries still allows mod placement and Play, with one warning per game folder
-  per app session; NNOMM adds no loader files. An edited or foreign INI alone permits
+  per app session; NOMAD adds no loader files. An edited or foreign INI alone permits
   Install and stays untouched. Repair without the detection DLL offers Install only
   if no loader files remain except unchanged files this home owns; otherwise it
   refuses the unidentified loader. Complete unowned BepInEx 5.4.23.4 stays usable.
@@ -113,8 +113,8 @@ The November 2026 review recorded the following limits. Use the [Windows checkli
 
 Each can be changed later.
 
-- Servers settings keep only "Show Servers in the sidebar"; the Servers page says "A list of dedicated servers comes in a later version of NNOMM." Other option: no Servers tab until the page exists.
-- The installer's publisher is "NNOMM".
+- Servers settings keep only "Show Servers in the sidebar"; the Servers page says "A list of dedicated servers comes in a later version of NOMAD." Other option: no Servers tab until the page exists.
+- The installer's publisher is "NOMAD".
 - When the game version cannot be read, "Made for" marks compare with the newest game version the registry names.
 - Installing the mod loader shows "Installed the mod loader BepInEx 5.4.23.4. Mods need it to run."
 - An older version that the registry no longer has is shown as not available; it is never replaced by another download.

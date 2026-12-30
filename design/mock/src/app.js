@@ -50,7 +50,7 @@ function vNewProfile() {
   const o = S.overlay, op = (v, t, d) => `<button class="opt ${o.from === v ? 'cur' : ''}" data-act="oset" data-k="from" data-v="${v}"><span class="radio"></span><span><b>${t}</b>${d}</span></button>`;
   return dlgWrap(`<div class="dlg-h"><h2>New profile</h2></div><div class="dlg-b">
     ${o.from === 'pack' ? '' : `<label class="lbl">Name<div class="field"><input id="np-name" data-in="overlay.name" data-autofocus placeholder="For example: Squad night" value="${esc(o.name)}"></div></label>`}
-    ${op('off', 'Start with all mods off', 'Your installed mods are in the list. You turn on the ones you want.')}${op('copy', `Copy ${esc(profile().name)}`, 'The same mods are on. After that the two profiles change separately.')}${op('pack', 'Start from a modpack file', 'NNOMM shows what the pack contains before it installs anything.')}
+    ${op('off', 'Start with all mods off', 'Your installed mods are in the list. You turn on the ones you want.')}${op('copy', `Copy ${esc(profile().name)}`, 'The same mods are on. After that the two profiles change separately.')}${op('pack', 'Start from a modpack file', 'NOMAD shows what the pack contains before it installs anything.')}
     ${o.from === 'pack' ? '<p>The profile gets the name of the pack. You can rename it later.</p>' : `<div class="row">${tog(o.own, 'oset', 'data-k="own" data-v="toggle"', 'Own mod settings')}<span>This profile keeps its own mod settings (the values you change with F1 in the game)</span></div>`}
     </div><div class="dlg-f"><button class="btn ghost" data-act="closeoverlay">Cancel</button><button class="btn strong" data-act="docreate"${o.from !== 'pack' && !o.name.trim() ? ' disabled' : ''}>${o.from === 'pack' ? 'Choose the modpack file' : 'Create profile'}</button></div>`);
 }
@@ -60,7 +60,7 @@ function vShare() {
     <p>The file lists the ${on.length} mods that are on in this profile, with their versions. Other players import it and get the same set.</p>
     <div class="row"><label class="lbl grow">Pack name<div class="field"><input id="sh-name" data-in="overlay.name" value="${esc(o.name)}"></div></label><label class="lbl" style="width:110px">Version<div class="field"><input id="sh-v" data-in="overlay.v" value="${esc(o.v)}"></div></label></div>
     <label class="lbl">Made by (optional)<div class="field"><input id="sh-by" data-in="overlay.by" placeholder="Your name, as players see it" value="${esc(o.by || '')}"></div></label>
-    ${local.length ? `<div class="note" style="margin:0">${I('file')}<span>${local.map(id => esc(MOD[id].name)).join(' and ')} ${local.length === 1 ? 'is a local file' : 'are local files'}. With this on, NNOMM puts ${local.length === 1 ? 'it' : 'them'} inside the pack file (${size(local.reduce((a, id) => a + MOD[id].size, 0))}). Players get a warning before they import it.</span><span class="row" style="margin-left:auto;gap:7px;white-space:nowrap">${tog(o.local, 'oset', 'data-k="local" data-v="toggle"', 'Include local files')}Include</span></div>` : ''}
+    ${local.length ? `<div class="note" style="margin:0">${I('file')}<span>${local.map(id => esc(MOD[id].name)).join(' and ')} ${local.length === 1 ? 'is a local file' : 'are local files'}. With this on, NOMAD puts ${local.length === 1 ? 'it' : 'them'} inside the pack file (${size(local.reduce((a, id) => a + MOD[id].size, 0))}). Players get a warning before they import it.</span><span class="row" style="margin-left:auto;gap:7px;white-space:nowrap">${tog(o.local, 'oset', 'data-k="local" data-v="toggle"', 'Include local files')}Include</span></div>` : ''}
     ${on.some(hasProblem) ? `<div class="note warn" style="margin:0">${I('alert')}<span>${plural(on.filter(hasProblem).length, 'mod has', 'mods have')} a problem in this profile. Players who import the pack get the same problem.</span><button class="btn sm" data-act="shareprob">Show</button></div>` : ''}
     <div class="row">${tog(o.cfg, 'oset', 'data-k="cfg" data-v="toggle"', 'Include mod settings')}<span>Include my mod settings, so the pack arrives configured</span></div>
     <label class="lbl">Address for updates (optional)<div class="field"><input id="sh-url" data-in="overlay.url" placeholder="https://..." value="${esc(o.url || '')}"></div><span class="faint" style="font-size:12px">If you put the pack file online, enter its address. Players then get a notice when you save a newer version there. Without an address, players import each new file by hand.</span></label>
@@ -80,7 +80,7 @@ function vTrouble() {
   let b = '', f = '';
   if (t.phase === 'intro') {
     const rounds = Math.max(1, Math.ceil(Math.log2(Math.max(2, on.length))));
-    b = `<p>Use this when the game crashes or behaves wrongly and you do not know which mod is the cause.</p><p>NNOMM turns off half of your ${on.length} mods. You start the game and say if the problem is still there. After about ${rounds} rounds one mod is left.</p><p>A mod stays on while another mod in the test needs it. At the end, or when you stop, NNOMM puts ${esc(profile().name)} back exactly as it is now.</p><p class="faint">If the problem needs two mods together, this test cannot find it.</p>`;
+    b = `<p>Use this when the game crashes or behaves wrongly and you do not know which mod is the cause.</p><p>NOMAD turns off half of your ${on.length} mods. You start the game and say if the problem is still there. After about ${rounds} rounds one mod is left.</p><p>A mod stays on while another mod in the test needs it. At the end, or when you stop, NOMAD puts ${esc(profile().name)} back exactly as it is now.</p><p class="faint">If the problem needs two mods together, this test cannot find it.</p>`;
     f = `<button class="btn ghost" data-act="closeoverlay">Cancel</button><button class="btn strong" data-act="tstart">Start</button>`;
   } else if (t.phase === 'base') {
     b = `<p>First check: all ${t.saved.length} mods are off now. Start the game and do what causes the problem.</p><p>If the problem is still there, a mod is not the cause, and the test stops.</p>`;
@@ -102,17 +102,17 @@ function vTrouble() {
   return dlgWrap(`<div class="dlg-h"><h2>${t.phase === 'found' ? 'Found the mod' : t.phase === 'nomod' ? 'A mod is not the cause' : 'Find the mod that breaks the game'}</h2></div><div class="dlg-b">${b}</div><div class="dlg-f">${f}</div>`);
 }
 function vDrop() {
-  return `<div class="drop" data-act="closeoverlay"><div class="in">${I('download')}<h2>Drop to install</h2><p class="muted">Mod files (.dll, .zip) go into your Library. If the file is a mod from the registry, NNOMM recognises it and can update it later. A modpack (.nommpack) opens a preview first.</p>
+  return `<div class="drop" data-act="closeoverlay"><div class="in">${I('download')}<h2>Drop to install</h2><p class="muted">Mod files (.dll, .zip) go into your Library. If the file is a mod from the registry, NOMAD recognises it and can update it later. A modpack (.nommpack) opens a preview first.</p>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="dropfile">Mock: a mod file was dropped</button><button class="btn" data-act="import">Mock: a modpack was dropped</button></div></div></div>`;
 }
 function vFirst() {
-  return `<div class="first"><div class="in"><h1>NNOMM found your game</h1><p class="muted">Check these three things. You can change all of them later in Settings.</p>
+  return `<div class="first"><div class="in"><h1>NOMAD found your game</h1><p class="muted">Check these three things. You can change all of them later in Settings.</p>
     <div class="found">
       <div class="kv">${I('folder')}<div class="grow"><b>Nuclear Option ${GAME_VERSION}</b><div class="faint ell">D:\\SteamLibrary\\steamapps\\common\\Nuclear Option</div></div><span class="end"><button class="btn sm" data-act="noop">Choose another folder</button></span></div>
       <div class="kv">${I('library')}<div class="grow"><b>${Object.keys(INST).length} mods are already in the game folder</b><div class="faint">They go into your Library as they are: ${Object.keys(INST).filter(id => INST[id].on.default).length} on, ${Object.keys(INST).filter(id => !INST[id].on.default).length} off.</div></div></div>
-      <div class="kv">${I('check')}<div class="grow"><b>The mod loader BepInEx 5.4.23.4 is installed</b><div class="faint">NNOMM does not change it.</div></div></div>
+      <div class="kv">${I('check')}<div class="grow"><b>The mod loader BepInEx 5.4.23.4 is installed</b><div class="faint">NOMAD does not change it.</div></div></div>
     </div>
-    <p class="muted">NNOMM does not sign in to Steam. It changes nothing in the game folder until you install, uninstall or switch a mod.</p>
+    <p class="muted">NOMAD does not sign in to Steam. It changes nothing in the game folder until you install, uninstall or switch a mod.</p>
     <div class="row"><button class="btn strong lg" data-act="mock" data-v="normal" data-page="library">Open my Library</button><button class="btn ghost lg" data-act="mock" data-v="normal" data-page="browse">Look for mods first</button></div></div></div>`;
 }
 function palItems() {
@@ -292,7 +292,7 @@ const ACT = {
     if (pr.key === 'missing') it.push({ label: 'Download it again', ic: 'download', fn: () => { INST[id].problem = null; toast(`Repaired ${x.name}`); } }, { label: 'Remove it from the list', ic: 'trash', dz: true, fn: () => removeMods([id]) });
     openMenu(el, it);
   },
-  addfile() { toast('A file window opens here. You can also drop a file on NNOMM.', 'Show the drop', () => { S.overlay = { kind: 'drop' }; }); },
+  addfile() { toast('A file window opens here. You can also drop a file on NOMAD.', 'Show the drop', () => { S.overlay = { kind: 'drop' }; }); },
   libmore(el) { openMenu(el, [{ label: 'Import a modpack', ic: 'box', fn: ACT.import }, { label: 'Share this profile as a modpack', ic: 'share', fn: ACT.share }, '-', { label: 'Look for updates', ic: 'refresh', fn: ACT.lookforupdates }, { label: 'Find the mod that breaks the game', ic: 'split', fn: ACT.trouble }, '-', { label: 'Open the mods folder', ic: 'folder', fn: ACT.noop }]); },
   import() { S.overlay = { kind: 'import', mode: VAL.showProfiles ? 'new' : 'add', keep: {}, local: false }; },
   // A profile shared before starts with what the player entered then.
@@ -307,8 +307,8 @@ const ACT = {
   join(el) {
     const s = SERVERS.find(q => q.id === el.dataset.id), { ms, mode, only, change } = joinPlan(s);
     if (S.trouble) { toast('Finish or stop the broken-mod test before you join a server.'); return; }
-    if (S.running) { toast('Close Nuclear Option before you join a server from NNOMM.'); return; }
-    if (S.pendingJoin) { toast(`NNOMM is still getting the mods for ${S.pendingJoin.name}.`); return; }
+    if (S.running) { toast('Close Nuclear Option before you join a server from NOMAD.'); return; }
+    if (S.pendingJoin) { toast(`NOMAD is still getting the mods for ${S.pendingJoin.name}.`); return; }
     if (s.lock && !S.srv.pw) { toast('Enter the server password first.', null, null, 3500); S._focus = 'srv-pw'; return; }
     s.recent = 1;
     if (!change) { S.running = true; toast(`Joining ${s.name}`, null, null, 4000); return; }

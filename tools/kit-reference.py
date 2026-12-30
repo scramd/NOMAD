@@ -14,7 +14,7 @@ with sync_playwright() as p:
                     viewport={"width": width, "height": height}, device_scale_factor=1
                 )
                 tab.goto(
-                    (root / "design/mock/nnomm-mock.html").as_uri()
+                    (root / "design/mock/nomad-mock.html").as_uri()
                     + f"#fill=1&page={page}&theme={theme}"
                 )
                 tab.wait_for_timeout(400)
@@ -25,7 +25,7 @@ with sync_playwright() as p:
             viewport={"width": 1328, "height": 792}, device_scale_factor=1
         )
         tab.goto(
-            (root / "design/mock/nnomm-mock.html").as_uri()
+            (root / "design/mock/nomad-mock.html").as_uri()
             + f"#fill=1&page=library&theme={theme}"
         )
         table = '<div style="padding:18px;height:60px;display:flex;gap:12px;align-items:center"><h1 style="font-size:20px">Library</h1><span>500 rows, 0 selected</span></div>'

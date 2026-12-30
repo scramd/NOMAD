@@ -7,10 +7,10 @@ $css = [IO.File]::ReadAllText((Join-Path $src 'styles.css'))
 $js = (@('data.js', 'core.js', 'views.js', 'app.js') | ForEach-Object { [IO.File]::ReadAllText((Join-Path $src $_)) }) -join "`n"
 $html = [IO.File]::ReadAllText((Join-Path $src 'template.html'))
 $html = $html.Replace('__FONT__', $font).Replace('__CSS__', $css).Replace('__JS__', $js)
-$out = Join-Path $root 'nnomm-mock.html'
+$out = Join-Path $root 'nomad-mock.html'
 [IO.File]::WriteAllText($out, $html, (New-Object Text.UTF8Encoding($false)))
 "built $out ($([Math]::Round((Get-Item $out).Length / 1KB)) KB)"
-# The served copy fills the browser window (site/index.html, behind the Local Router route "nnomm").
+# The served copy (site/index.html) fills the browser window.
 $site = Join-Path $root 'site'; New-Item -ItemType Directory -Force $site | Out-Null
 [IO.File]::WriteAllText((Join-Path $site 'index.html'), $html.Replace('<script>', '<script>window.NN_FILL = true;'), (New-Object Text.UTF8Encoding($false)))
 if ($Shots) {

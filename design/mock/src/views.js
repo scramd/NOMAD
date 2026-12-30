@@ -216,10 +216,10 @@ function vLibrary() {
   h += `<button class="space-summary" id="library-space" data-act="storage"><b>Library storage</b><span class="space-bar" aria-hidden="true">${storageGroups(disk.mods, disk.total).tiles.map(m => `<i style="flex:${m.size};background:${m.tint}"></i>`).join('')}</span><span>${size(disk.total)} on disk</span>${I("chevr")}</button>`;
   h += `<div class="tools">${chip('all', 'All', c.all)}${chip('on', 'On', c.on)}${chip('off', 'Off', c.off)}${chip('upd', 'Updates', c.upd)}${chip('local', 'Local files', c.local)}${chip('prob', 'Problems', c.prob)}<span class="grow"></span>
     <div class="field" style="width:200px">${I('search')}<input id="lq" data-in="lib.q" placeholder="Filter by name" value="${esc(l.q)}"></div></div>`;
-  if (S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NNOMM turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
+  if (S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NOMAD turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
   if (S.running) h += `<div class="note">${I('info')}<span>Nuclear Option is running. Changes apply the next time you start the game.</span></div>`;
   if (p.pack && p.pack.next) h += `<div class="note">${I('box')}<span>${esc(p.name)} ${p.pack.next} by ${esc(p.pack.by)} is out. You have ${p.pack.v}.</span><button class="btn sm upd" data-act="packupdate">See what changes</button></div>`;
-  if (p.temp) h += `<div class="note">${I('clock')}<span>Temporary profile for the server ${esc(p.name)}. NNOMM removes it ${VAL.tempKeep === 'After 7 days' ? 'after 7 days' : 'when the game closes'}.</span><button class="btn sm" data-act="keeptemp">Keep this profile</button></div>`;
+  if (p.temp) h += `<div class="note">${I('clock')}<span>Temporary profile for the server ${esc(p.name)}. NOMAD removes it ${VAL.tempKeep === 'After 7 days' ? 'after 7 days' : 'when the game closes'}.</span><button class="btn sm" data-act="keeptemp">Keep this profile</button></div>`;
   const sh = (k, t) => `<button class="${l.sort === k ? 'cur' : ''}" data-act="libsort" data-v="${k}">${t}${l.sort === k ? I(l.dir > 0 ? 'chevu' : 'chevd') : ''}</button>`;
   const allSel = ids.length && ids.every(id => l.sel.has(id));
   h += `<div class="scroll ${l.sel.size ? 'has-bulk' : ''}" data-scroll="lib"><div class="tbl" role="grid"><div class="tr head lib-cols">
@@ -282,7 +282,7 @@ function vServers() {
   if (rec.length) h += `<div class="grp">Joined lately</div>` + rec.map(row).join('');
   if (rest.length) h += `<div class="grp">All servers</div>` + rest.map(row).join('');
   if (!list.length) h += `<div class="empty"><h2>No server matches</h2><button class="btn" data-act="srvclear">Clear search and filters</button></div>`;
-  h += `</div><div class="footline"><span>Dedicated servers only. NNOMM does not sign in to Steam, so Steam shows you as playing only while the game runs.</span><button class="linkbtn" data-act="gosetting" data-cat="servers">Server settings</button></div></div>`;
+  h += `</div><div class="footline"><span>Dedicated servers only. NOMAD does not sign in to Steam, so Steam shows you as playing only while the game runs.</span><button class="linkbtn" data-act="gosetting" data-cat="servers">Server settings</button></div></div>`;
   return h;
 }
 
@@ -330,7 +330,7 @@ function vSettings() {
     h += rows.length ? `<p class="muted" style="margin-bottom:2px">${plural(rows.length, 'setting', 'settings')} for "${esc(st.q.trim())}"</p>` + group(rows) : `<div class="empty"><h2>No setting matches</h2><button class="btn" data-act="setclear">Clear the search</button></div>`;
   } else {
     const rows = SETTINGS.filter(s => s.cat === st.cat && !s.profileOnly);
-    const lead = { servers: 'NNOMM lists dedicated servers only and never signs in to Steam. Steam shows you as playing Nuclear Option only while the game runs.', danger: 'NNOMM asks again before each of these.', profiles: 'A profile is a list of mods that are on, with the version of each. You can ignore profiles and use only Default.' }[st.cat];
+    const lead = { servers: 'NOMAD lists dedicated servers only and never signs in to Steam. Steam shows you as playing Nuclear Option only while the game runs.', danger: 'NOMAD asks again before each of these.', profiles: 'A profile is a list of mods that are on, with the version of each. You can ignore profiles and use only Default.' }[st.cat];
     h += group(rows).replace('</h2>', '</h2>' + (lead ? `<p class="lead">${lead}</p>` : ''));
   }
   return h + '</div></div>';
@@ -392,17 +392,17 @@ function pServer() {
   const blocked = full ? 'Server is full' : S.running ? 'The game is running' : '';
   const label = blocked || (change && dls.length ? `Get ${plural(dls.length, 'mod', 'mods')} and join` : st.other ? 'Join anyway' : 'Join');
   const n = plural(st.n, 'mod', 'mods');
-  const gone = VAL.tempKeep === 'After 7 days' ? 'NNOMM removes the temporary profile after 7 days.' : 'NNOMM removes the temporary profile when the game closes.';
+  const gone = VAL.tempKeep === 'After 7 days' ? 'NOMAD removes the temporary profile after 7 days.' : 'NOMAD removes the temporary profile when the game closes.';
   const modeName = (JOIN_MODES.find(m => m[0] === mode) || [])[1].replace('the current profile', profile().name);
   const explain = full ? 'This server is full. Try again later.'
-    : S.running ? 'Close Nuclear Option before you join a server from NNOMM.'
-      : st.unknown ? `This server is modded but does not publish its mod list, so NNOMM cannot prepare the mods. The game starts with ${p}.`
+    : S.running ? 'Close Nuclear Option before you join a server from NOMAD.'
+      : st.unknown ? `This server is modded but does not publish its mod list, so NOMAD cannot prepare the mods. The game starts with ${p}.`
         : st.vanilla ? `This server uses no mods. The game starts with ${p}.`
           : !change ? `Ready: ${p} has ${st.n === 1 ? 'this server\'s mod' : `all ${st.n} mods of this server`} on, in the right ${st.n === 1 ? 'version' : 'versions'}. The game starts with ${p}.`
             : `<b style="color:var(--text);font-weight:600">${esc(modeName)}.</b> ` + (mode === 'tempplus' ? `The mods get the server's versions. ${p} stays as it is. ${gone}`
               : mode === 'temp' ? `Your other mods are off while you play there. ${p} stays as it is. ${gone}`
-                : mode === 'new' ? `NNOMM makes the profile "${esc(shortName(s))}" with this server's ${n}. It stays in your list, and you can add other mods to it. After the game NNOMM goes back to ${p}.`
-                  : `NNOMM turns on this server's mods in ${p}, in the server's versions. ${p} stays changed after the game.`);
+                : mode === 'new' ? `NOMAD makes the profile "${esc(shortName(s))}" with this server's ${n}. It stays in your list, and you can add other mods to it. After the game NOMAD goes back to ${p}.`
+                  : `NOMAD turns on this server's mods in ${p}, in the server's versions. ${p} stays changed after the game.`);
   return `<div class="pn-head"><div class="t"><div class="grow"><h2>${esc(s.name)}</h2><div class="muted">${esc(s.mission)} on ${esc(s.map)}</div></div><button class="star ${s.fav ? 'cur' : ''}" style="width:28px;height:28px" data-act="fav" data-id="${s.id}" title="Favourite">${I('star')}</button><button class="iconbtn" data-act="closepanel" title="Close (Esc)">${I('x')}</button></div>
     ${st.other ? `<div class="note warn" style="margin:0">${I('alert')}<span>This server runs game ${s.ver} and you have ${GAME_VERSION}. The game will probably refuse the join.</span></div>` : ''}
     ${s.lock ? `<div class="field">${I('lock')}<input id="srv-pw" type="password" data-in="srv.pw" value="${esc(S.srv.pw || '')}" placeholder="Server password" autocomplete="off"></div>` : ''}
@@ -413,6 +413,6 @@ function pServer() {
     <div class="pn-body" data-scroll="pn-${s.id}">${s.desc ? `<p>${esc(s.desc)}</p>` : ''}
     <div><h3>Mods on this server${ms.length ? ' (' + ms.length + ')' : ''}</h3>${st.unknown ? '<p>The server says it is modded, but it does not publish the list.</p>' : ms.length ? ms.map(q => { const o = MOD[q.id]; const t = q.state === 'have' ? `<span class="st-on" style="height:auto">${I('check')}You have it on</span>` : q.state === 'missing' ? `${I('download')}To install, ${size(o.size)}` : q.state === 'off' ? `Off in ${p}` : `${I('download')}Server uses ${q.want}, ${p} has ${verOf(q.id)}`; return `<div class="kv"><button class="row linkbtn" style="text-decoration:none;color:var(--text)" data-act="openmod" data-id="${q.id}">${icon(o, 's')}${esc(o.name)}</button><span class="end">${t}</span></div>`; }).join('') : '<p>None.</p>'}</div>
     <div class="kv"><span class="faint">Address</span><span class="end">203.0.113.${20 + parseInt(s.id.slice(1), 10)}:7777<button class="iconbtn sm" data-act="copied" title="Copy">${I('copy')}</button></span></div>
-    <p class="faint">To join from here, NNOMM uses the small helper mod NOSMR. It is turned on for this start.</p></div>`;
+    <p class="faint">To join from here, NOMAD uses the small helper mod NOSMR. It is turned on for this start.</p></div>`;
 }
 const vPanel = () => !S.panel ? '' : S.panel.kind === 'mod' ? pMod() : pServer();

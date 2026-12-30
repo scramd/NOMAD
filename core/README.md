@@ -99,8 +99,8 @@ and taken-over mods. It preserves profiles, settings and stored payloads.
 Removing unchanged loader files owned by this home is a separate step.
 
 The real runtime starts `startRegistrySchedule()`. “Only when I ask” disables
-scheduled reads; “When NNOMM starts” reads once; the hourly option reads while
-NNOMM is open. A successful refresh obeys the active profile's “Update by itself”
+scheduled reads; “When NOMAD starts” reads once; the hourly option reads while
+NOMAD is open. A successful refresh obeys the active profile's “Update by itself”
 choice. `lookForUpdates()` reads the registry first. Pack reading/writing and
 follow-address fetching use `RealRuntime.packs`/`PackSource`. Startup checks followed packs
 independently of the registry schedule. File choosers
@@ -108,7 +108,7 @@ and preview confirmation belong in the UI. Per-profile BepInEx config snapshots
 remain in the real game-folder implementation.
 
 **Do not run `core/tools/regenerate-demo.cjs` over the live resources.**
-It writes both `demo.json` and [settings.json](src/main/resources/nnomm/settings.json).
+It writes both `demo.json` and [settings.json](src/main/resources/nomad/settings.json).
 The mock and generator omit `sourcesOff` and `lastPage` and restore obsolete
 “Remove all mods” help. Treat the live settings file as authoritative. If
 refreshing demo data, generate in scratch space and compare the files first.
@@ -152,7 +152,7 @@ arguments when constructing models: optional state fields have been added.
 | `RealModStore(home, catalog)` | Store-path option added before the trailing catalog lambda; trailing-lambda and named catalog calls remain valid. Positional second-argument lambdas must use `catalog = ...`. |
 
 JSON enum names preserve the previous lower/camel-case wire values. A concrete UI
-compile adaptation is `composeApp/src/jvmMain/kotlin/nnomm/ui/AppModel.kt`,
+compile adaptation is `composeApp/src/jvmMain/kotlin/nomad/ui/AppModel.kt`,
 `perform`: replace the `"openMod"` when branch with `ActionKind.OPENMOD` and import
 `ActionKind`. No `composeApp` files were edited or built in this task.
 

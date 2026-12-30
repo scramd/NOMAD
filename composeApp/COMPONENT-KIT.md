@@ -1,10 +1,10 @@
-# NNOMM UI foundation
+# NOMAD UI foundation
 
 The kit is independent of `:core`. It uses Compose foundation, without Material.
 
 ## Theme
 
-Wrap content with `NnommTheme(dark, textPercent, comfortable, reduceMotion)`.
+Wrap content with `NomadTheme(dark, textPercent, comfortable, reduceMotion)`.
 `textPercent` is a percentage (90, 100, 110 or 125); `comfortable` chooses 40 instead of 34 dp rows.
 Read `LocalNnTheme.current.colors` for the CSS tokens. Hyphenated CSS names become camelCase.
 `shadow` is the CSS shadow colour; its geometry is `shadowBlur` and `shadowOffsetY`.
@@ -18,7 +18,7 @@ Use the theme's row height rather than hardcoding rows in future screens.
 
 ## Components
 
-Public composables live in `nnomm.ui.kit`. Names describe their role: Button, IconButton,
+Public composables live in `nomad.ui.kit`. Names describe their role: Button, IconButton,
 Switch, CheckBox, Radio, Chip, FilterOption, SegmentedControl, LinkButton, TextField,
 Select, Menu, Dialog, Toast, Badge, Tag, Note, ProgressBar, DownloadPill, KeyCap,
 Tooltip, ModTile, Skeleton and ScrollArea. `Label` is deliberately not selectable;
@@ -52,7 +52,7 @@ margins before appending a matching mock and render. The initial kit/window name
 mock files, so the comparison tool correctly skips them.
 
 For desktop inspection run the app with `--kit` for the interactive gallery and `--light` to force
-light mode; normal mode renders the integrated shell around page entry points. `NNOMM_HOME` overrides its private settings root.
+light mode; normal mode renders the integrated shell around page entry points. `NOMAD_HOME` overrides its private settings root.
 
 ## Validation and remaining checks
 

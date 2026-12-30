@@ -6,7 +6,7 @@ HTTP client. Core has no Compose dependency or Steam sign-in.
 
 ## Private files
 
-`NNOMM_HOME`, or NNOMM's platform settings directory, contains state, settings,
+`NOMAD_HOME`, or NOMAD's platform settings directory, contains state, settings,
 registry, HEAD and release-note caches. NOMM's settings are not used. Payloads live
 in the configured store, once per id/version. Generations invalidate repaired
 payloads. `hashes/<id>/<version>.json` records payload file hashes at storage time.
@@ -23,7 +23,7 @@ and publishes the port and a session credential in the owner-only file
 `<settings folder>/.agent-session`. The client reads it from the same home.
 Never log, copy or request this file. Any program running as that user can
 use the grant. Copied instructions include the launcher path and expiry,
-not the credential or a custom `NNOMM_HOME`.
+not the credential or a custom `NOMAD_HOME`.
 
 Stop closes the listener and attempts to remove the file. The next real startup
 clears stale session data after taking the lock. The UI keeps up to 30 activity
@@ -43,7 +43,7 @@ Portable path lengths are checked against the actual game destination. Removing
 an entry renames it out first. Other entries can proceed if one entry fails.
 `AppState.applyProblems` supplies mod problem messages and notices explain failures.
 A missing wanted payload leaves its current placement intact. Add-ons wait for a
-placed parent. Child files are captured before parents move, and NNOMM tracks and
+placed parent. Child files are captured before parents move, and NOMAD tracks and
 removes empty ancestor folders it created.
 
 Before removal/replacement, player-created and edited files are compared with the
@@ -118,7 +118,7 @@ come from a content hash; a selected pack cannot overwrite the id/version suppli
 by its author. Existing installed associations are kept. Pack settings use an
 allow-list; paths, sources and launch arguments do not travel with packs. Config export uses the selected mods' BepInPlugin GUIDs and the existing conservative
 name mapping to find generated `.cfg` files. Unmatched files are omitted. Matching config files travel without redaction;
-the allow-list covers NNOMM settings, not the contents of those files. Imported
+the allow-list covers NOMAD settings, not the contents of those files. Imported
 settings are opt-in and go into a new profile's private snapshot before it is selected;
 the normal config ownership transition places them in the game. Existing-profile
 imports do not offer settings replacement. Following uses the same bounded ZIP/JSON
@@ -126,7 +126,7 @@ reader as file previews and removes its staging files after reading. At startup
 `checkPackUpdates()` fetches followed packs independently of the registry schedule.
 
 Preview `problemReport` before copying. It includes the game path, active profile
-name, installed mods, versions and problems, and up to 16 KiB of NNOMM logs and
+name, installed mods, versions and problems, and up to 16 KiB of NOMAD logs and
 64 KiB of BepInEx logs. Redact personal information before sharing.
 
 Portable names reject traversal, drive paths, reserved Windows names, trailing
@@ -148,7 +148,7 @@ official source later fails. Failed HEAD metadata is retried after five minutes.
 
 Steam discovery checks the Windows registry or Linux Steam roots (native,
 Flatpak and Snap), plus library paths. On Linux, `NuclearOption.x86_64` means
-native and `NuclearOption.exe` means Proton. If both exist, NNOMM prefers the
+native and `NuclearOption.exe` means Proton. If both exist, NOMAD prefers the
 newer file, then the host platform on a tie. Play normally opens a Steam URI,
 not the selected executable. See [sandbox setup](../docs/development.md#never-use-your-real-game-folder).
 
@@ -196,7 +196,7 @@ Restoration waits for observed exit; startup while the game runs defers it. Star
 with the game closed, a failed edit, or a failed launch restores the exact bytes.
 Legacy records containing only `text` still restore using the previous byte mapping.
 Restore failure never stops startup or leaves the launcher marked running after
-exit. The durable record stays pending; NNOMM retries every three seconds while
+exit. The durable record stays pending; NOMAD retries every three seconds while
 the game is closed, at startup and before the next Play. Play refuses to continue
 if that retry fails for the selected game folder. A locked restore in another
 folder does not block Play. One notice per unresolved failure with evidence that
@@ -263,7 +263,7 @@ removals through the same journal evidence. Once a loader file has moved out, re
 recovery commits that removal instead of restoring it over a player's reinstall.
 Ownership recovery only drops promoted removal entries; it never deletes game files.
 Entries whose removal never started remain owned for Retry. This distinction avoids
-leaving rolled-back NNOMM files unowned after a pre-promotion crash. A completed
+leaving rolled-back NOMAD files unowned after a pre-promotion crash. A completed
 removal cannot later delete a player's reinstall, including after journal deletion.
 Remove all mods uses this same loader removal path.
 
@@ -307,9 +307,9 @@ is bounded to 64 KiB and the UI shows the report before copying it.
 `applySucceeded` reports full success; false means deferred, refused or partial,
 with per-mod details in `applyProblems`. The applied plan starts unknown on every
 AppStore open and is cached only after full success. Retry and Play repeat failed
-plans. NNOMM launch and apply share AppStore's disk queue. A running-process check
+plans. NOMAD launch and apply share AppStore's disk queue. A running-process check
 runs again after staging immediately before mutations. An external game launch
-can still race this final check; NNOMM cannot lock the game's own startup.
+can still race this final check; NOMAD cannot lock the game's own startup.
 
 All changed entries and their descendants are checked for symbolic links and
 Windows reparse/other entries or entries whose canonical target differs from their
@@ -502,7 +502,7 @@ version guards, directory preservation, pending notices and unreadable verificat
 The crash/hand-change matrix covers Install, Repair, retries and Remove all mods through AppStore, all exposed commit boundaries, four hand-change
 modes, and an optional second interruption during recovery. All archives are local
 fixtures; the matrix does not download or launch the game. Hash equality cannot
-distinguish an identical hand replacement from the bytes NNOMM placed.
+distinguish an identical hand replacement from the bytes NOMAD placed.
 
 ## Loader ownership v3
 
@@ -518,7 +518,7 @@ this check and the rename. No file system check can exclude that concurrent chan
 Hash equality also cannot identify an identical hand replacement.
 
 Loader rollback rechecks preservation on every recovery run and before each entry:
-a present player target stays in place and the previous NNOMM copy goes to recovery.
+a present player target stays in place and the previous NOMAD copy goes to recovery.
 Rollback completion is durably recorded per entry before staging cleanup. A player
 deletion after completion does not leave recovery permanently pending. This
 completion marker also applies to other journal callers; their commit direction

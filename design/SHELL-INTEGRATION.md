@@ -54,12 +54,12 @@ Run `tools/gradlew-locked :composeApp:renderShots`, then `tools/compare-shots`. 
 
 The live app reads `theme`, `motion`, `textSize` and `density` from general settings. Default theme is Dark. System theme and Windows `win.animation` are used only for Same as Windows; other platforms retain motion when no system preference is available. Both native close and title close save placement through one IO coroutine. Demo and kit modes do no update checks. `createStore(args)` opens `RealRuntime` for normal use and `demoStore()` for demo and kit mode. The desktop window saves placement and pane widths in `window.properties` in either mode.
 
-About and updates calls `model.checkAppUpdates()`, displays `ui.updateStatus`, and uses `model.openAppReleases()` for manual downloads. Update NNOMM controls startup checking and automatic installation. Nucleus checks package support. Windows portable and ZIP updates stay manual. See [release channels and package checks](../docs/development.md#releases).
+About and updates calls `model.checkAppUpdates()`, displays `ui.updateStatus`, and uses `model.openAppReleases()` for manual downloads. Update NOMAD controls startup checking and automatic installation. Nucleus checks package support. Windows portable and ZIP updates stay manual. See [release channels and package checks](../docs/development.md#releases).
 
 ## Platform and session behaviour
 
-- Servers heading: `Servers`; empty heading: `Coming later`; body: `A list of dedicated servers comes in a later version of NNOMM.`
+- Servers heading: `Servers`; empty heading: `Coming later`; body: `A list of dedicated servers comes in a later version of NOMAD.`
 - `AppModel` exposes the temporary access banner and session controls. `agent` commands run before window activation. See [agent access](../docs/agent-access.md).
-- Follow the [sandbox instructions](../docs/development.md#never-use-your-real-game-folder). Verify the game folder and launcher separately. `NNOMM_HOME` does not redirect Play.
+- Follow the [sandbox instructions](../docs/development.md#never-use-your-real-game-folder). Verify the game folder and launcher separately. `NOMAD_HOME` does not redirect Play.
 - Store timers expire core toasts. The host displays at most three with optional actions and bounded wrapping.
 - See the [Windows checklist](WINDOWS-CHECKS.md) for native integration checks.
