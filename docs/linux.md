@@ -1,6 +1,6 @@
 # NOMAD on Linux
 
-The planned 0.2.0 release supports the native Linux game and the Windows game under Proton. Linux support is in beta. You will not need to enable **Get test versions of NOMAD** for 0.2.0.
+NOMAD supports the native Linux game and the Windows game under Proton. Linux support is in beta.
 
 ## Find your game folder
 
@@ -24,7 +24,7 @@ Check that the Windows version of BepInEx is installed and that `winhttp.dll` is
 WINEDLLOVERRIDES="winhttp.dll=n,b" %command%
 ```
 
-### Native Linux (planned 0.2.0)
+### Native Linux
 
 Use this only after installing the Linux version of BepInEx. Check that `run_bepinex.sh` is next to `NuclearOption.x86_64` and has permission to run as a program. **Steam cannot start the game through a missing or non-executable script.**
 

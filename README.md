@@ -4,11 +4,7 @@ NOMAD (Nuclear Option Mod Archive & Deployment) lets you find, install and updat
 
 ## Download
 
-NOMAD has no published build yet. [Build it from source](docs/development.md#build-and-run) or check [Releases](https://github.com/scramd/NOMAD/releases) for new builds.
-
-NNOMM is retired. Both [NNOMM betas](https://github.com/scramd/NNOMM/releases) remain available but will not update to NOMAD. See [Switching from NNOMM](docs/user-guide.md#switching-from-nnomm) to bring over your profiles.
-
-**Planned for 0.2.0: Windows stable, Linux beta.** One release will cover both platforms, including native Linux and Proton. Neither platform will need **Get test versions of NOMAD** enabled for 0.2.0.
+There’s no installer yet. You can [build NOMAD from source](docs/development.md#build-and-run). The first [release](https://github.com/scramd/NOMAD/releases) will support Windows, with [native Linux and Proton](docs/linux.md) in beta.
 
 ## Start in four steps
 
@@ -19,7 +15,7 @@ NNOMM is retired. Both [NNOMM betas](https://github.com/scramd/NNOMM/releases) r
 
 ![The Library shows which mods are on in the current profile. The Needs tab lists aircraft that use Blueprinter.](docs/images/library.png)
 
-*The 0.2.0 development build with example mods. The Library is shared across profiles. Switches apply to one profile, but replacing a local file or uninstalling a mod affects them all.*
+*The Library with example mods. Switches apply to one profile, but replacing a local file or uninstalling a mod affects all profiles.*
 
 ## Guides and help
 
@@ -31,7 +27,7 @@ NNOMM is retired. Both [NNOMM betas](https://github.com/scramd/NNOMM/releases) r
 
 ## Credits and licence
 
-NOMAD started as [NNOMM](https://github.com/scramd/NNOMM), a fork of [NOMM](https://github.com/Combat787/NOMM) by Combat787. Use only one manager at a time for the same game folder.
+NOMAD is based on [NOMM](https://github.com/Combat787/NOMM) by Combat787.
 
 [KopterBuzz’s NOMNOM registry](https://github.com/KopterBuzz/NOMNOM) supplies the mod list. The mods belong to their authors. The Archivo typeface uses the SIL Open Font License.
 

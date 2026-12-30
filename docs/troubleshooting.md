@@ -1,6 +1,6 @@
 # NOMAD troubleshooting
 
-This page covers the planned **0.2.0** release. Check your version in **Settings > About and updates**.
+Check your version in **Settings > About and updates**.
 
 - [Game not found](#nomad-does-not-find-the-game) | [Game will not start](#the-game-will-not-start) | [Mods do not load](#the-mods-do-not-load-in-the-game)
 - [Crashes](#the-game-crashes-or-something-is-wrong) | [Missing changes](#my-changes-are-not-in-the-game) | [Missing updates](#a-mod-does-not-update)

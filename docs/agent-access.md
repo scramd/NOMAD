@@ -1,7 +1,5 @@
 # Temporary agent access
 
-**Available on `master`, planned for 0.2.0.**
-
 Let a local agent use the open copy of NOMAD for a limited time. You choose the profiles and actions. The agent runs NOMAD's command line on the same computer, under your account. It does not need an MCP server or a second manager.
 
 ## Before you start

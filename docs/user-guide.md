@@ -1,8 +1,6 @@
 # NOMAD user guide
 
-This guide covers the planned **0.2.0** release: stable on Windows, beta support on Linux. Both platforms use the same version. Leave **Get test versions of NOMAD** off unless you want prereleases.
-
-[NOMAD](../README.md) | [NNOMM beta guide](https://github.com/scramd/NNOMM/blob/v0.1.2-beta.1/docs/user-guide.md) | [Linux setup](linux.md) | [Troubleshooting](troubleshooting.md)
+[NOMAD](../README.md) | [Linux setup](linux.md) | [Troubleshooting](troubleshooting.md)
 
 The screenshots show example profiles and mods. Use the versions and dates in your own Library when checking for updates.
 
@@ -14,20 +12,9 @@ The screenshots show example profiles and mods. Use the versions and dates in yo
 - [Manage downloads](#downloads), [undo a change](#undo) or [adjust settings](#settings)
 - [Keyboard shortcuts](#keyboard) | [Files and storage](#where-nomad-keeps-its-files) | [Remove mods or NOMAD](#stop-using-nomad)
 
-## Switching from NNOMM
-
-NOMAD has its own settings folder. It does not import NNOMM profiles or settings automatically.
-
-1. Close the game. Let NNOMM finish pending changes, including any restore after **Play without mods**.
-2. In NNOMM, right-click each profile you want to keep and choose **Share as a modpack**. Save each `.nommpack` separately. A pack lists enabled mods, not your whole Library. Keep a separate copy of local files.
-3. Close NNOMM. In NOMAD, select the same game folder and follow [the first start](#the-first-start). NOMAD adds mods found in the game folder to **Default**. It cannot see mods stored only in NNOMM.
-4. [Import each pack](#import-a-modpack) as a new profile and check the results. Use only NOMAD for that game folder from then on.
-
-NOMAD treats a loader installed by NNOMM as an existing installation. **Remove all mods** will leave that loader in place.
-
 ## The first start
 
-Close Nuclear Option and any other mod manager for this game folder. You can keep NOMM installed. NOMAD uses separate settings, but both managers can change the same game files.
+Close Nuclear Option before you start. Use only one mod manager at a time for each game folder. Two managers can overwrite each other’s changes.
 
 ![Check your game](images/first-start.png)
 
