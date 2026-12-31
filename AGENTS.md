@@ -17,7 +17,7 @@ Read `design/DESIGN.md` first. The mock in `design/mock/` is the agreed design. 
 ## Limits
 
 - Work on `master`, in small commits that say what changed and why. Push each commit. Commits are authored as `clankagent`.
-- A tag `v*` publishes a release (see "Releases"). Never push the old NNOMM tags to NOMAD or push all tags. Push a single tag by name only after the owner approved that exact release: version, notes and the trial build. Workflow changes are allowed; a trial run of the release workflow publishes nothing and needs no approval.
+- A tag `v*` publishes a release. Push only the single requested tag after following "Releases" below. Never push the old NNOMM tags to NOMAD or push all tags. Workflow changes are allowed; a trial run of the release workflow publishes nothing and needs no approval.
 - No issues, pull requests, comments or posts anywhere, also not to `Combat787/NOMM` or `KopterBuzz/NOMNOM`.
 - Never point the app at a real game installation during development. Use a sandbox folder that contains an empty file `NuclearOption.exe`.
 - Do not give time estimates in reports.
@@ -38,7 +38,7 @@ A screen is done when it matches the mock in pictures at 1360 x 860 and at 760 p
 - Build and tests: `tools/gradlew-locked :core:test :composeApp:jvmJar :composeApp:jvmTest`. Renders of every mock picture: `tools/gradlew-locked :composeApp:renderShots`, then `tools/compare-shots`.
 - Run: `tools/gradlew-locked :composeApp:createDistributable`, then `composeApp/build/compose/binaries/main/app/NOMAD/bin/NOMAD` (`--demo` for the mock's data). Packaging and `:composeApp:run` use the toolchain JDK, whatever `JAVA_HOME` is.
 - On Windows use `gradlew.bat` (`tools/gradlew-locked` is a Linux script). The app is `composeApp\build\compose\binaries\main\app\NOMAD\NOMAD.exe`. Close a running NOMAD before `createDistributable`, or the task cannot replace its files.
-- Windows installer: `gradlew.bat :composeApp:packageMsi -Pcompose.electronBuilder.nodePath=<full path of node.exe>` (it needs Node.js 18 or newer with npm beside `node.exe`). After a version change delete `composeApp/build/compose/binaries/main/msi` and run it with `--rerun-tasks`, or the old package and its old name are kept. Building the installer locally is fine; a release needs the owner's approval (see Limits).
+- Windows installer: `gradlew.bat :composeApp:packageMsi -Pcompose.electronBuilder.nodePath=<full path of node.exe>` (it needs Node.js 18 or newer with npm beside `node.exe`). After a version change delete `composeApp/build/compose/binaries/main/msi` and run it with `--rerun-tasks`, or the old package and its old name are kept. Building the installer locally is fine; see "Releases" for publication.
 - For checks on Windows set `NOMAD_HOME` to a folder outside `%APPDATA%` and use a copy of the game folder. `NOMAD_SANDBOX_LAUNCHER=<path of NuclearOption.exe in the copy>` makes Play start that copy in place of Steam; it works only when `NOMAD_HOME` is below `nomad-sandbox` in the user folder.
 
 ## Releases
@@ -46,8 +46,8 @@ A screen is done when it matches the mock in pictures at 1360 x 860 and at 760 p
 `.github/workflows/release.yaml` makes every release. The tag is the version: `v0.2.0` is a normal release, `v0.2.0-beta.1` a test version (a pre-release on the `beta` update channel, for players with "Get test versions of NOMAD"). The workflow passes the version to Gradle (`nomadVersion`), so the app, the package names and the update files always agree; the `appVersion` default in `composeApp/build.gradle.kts` is only for local builds. It runs the core and UI tests first and publishes only when they pass. Windows packages and the rpm carry only the numbers (a test version of 0.2.0 installs as 0.2.0); the other packages keep the full version.
 
 1. Trial: Prepare `docs/releases/<version>.md`. Go to the Actions tab > Release > Run workflow, with the version. It builds all packages, checks both update feeds and publishes nothing. The packages and feeds are on the run’s page. Check the packages (on Windows: install the MSI over the previous version, start it, look at Settings > About and updates).
-2. Show the owner the version, the release notes and the trial result. Wait for approval.
-3. `git tag v<version> && git push origin v<version>`. Check the release page and the update files (`latest.yml`, `latest-linux.yml` or `beta*.yml`).
+2. **Beta (`vMAJOR.MINOR.PATCH-beta.N`):** When the owner requests a beta release, that request authorizes its notes and publication after the trial and package checks pass. Do not ask for a second approval. A request to build or test alone does not authorize publication. **Stable:** Show the owner the exact version, release notes and trial result. Wait for approval before publishing.
+3. Tag the exact revision that passed the trial, even if `master` has moved. Push only `v<version>`. Check the release page and both update files (`latest.yml` and `latest-linux.yml`, or `beta.yml` and `beta-linux.yml`). Report the release link, notes and verification results.
 
 ## Syncing with upstream NOMM
 
