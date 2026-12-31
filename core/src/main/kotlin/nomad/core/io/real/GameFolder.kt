@@ -553,7 +553,12 @@ class RealGameFolder(
         val staged = Files.createTempFile(home.resolve("staging"), "adoption-", ".json")
         try {
             staged.writeText(json.encodeToString(value.copy(gameRoot = game.toString())))
-            replaceTree(adoption(game).path, staged, home.resolve("transactions"))
+            replaceTree(
+                adoption(game).path,
+                staged,
+                home.resolve("transactions"),
+                keepPrevious = false,
+            )
         } finally {
             Files.deleteIfExists(staged)
         }
@@ -1246,7 +1251,7 @@ class RealGameFolder(
                 if (pendingTransactions(home.resolve("game-transactions"))) return@guarded
                 if (store.recoveryOverLimit())
                     notice(
-                        "Recovery copies are kept. Use Clear in Settings to remove copies whose bytes exist elsewhere."
+                        "Recovery copies are kept. Use Clear in Settings to remove duplicate files and old NOMAD records."
                     )
                 val beforeConfig =
                     Placement(

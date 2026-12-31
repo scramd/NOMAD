@@ -135,6 +135,8 @@ internal data class PayloadProvenance(
     val origin: PayloadOrigin = PayloadOrigin.UNKNOWN,
     val artifactHash: String? = null,
     val payloadHashes: Map<String, String> = emptyMap(),
+    // Only the agent snapshots a local DLL with a verified digest. Never infer this from its ID.
+    val agentHash: String? = null,
 )
 
 internal fun localModId(input: Path, hash: String): String =
@@ -374,9 +376,11 @@ internal constructor(
     override suspend fun put(id: String, version: String, file: DownloadedFile) =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                undoUntil[id] = undoClock() + 9000
                 val source = Path.of(file.path)
                 val target = version(id, version)
+                val agentHash = file.verifiedHash.takeIf { file.origin == PayloadOrigin.LOCAL_FILE }
+                if (agentHash == null) undoUntil[id] = undoClock() + 9000
+                else check(!target.exists())
                 // Invalidate replaceability before any payload mutation. An interrupted put
                 // must retain bytes, even if its predecessor was a verified download.
                 provenance(id, version).write(PayloadProvenance())
@@ -406,6 +410,20 @@ internal constructor(
                         )
                     val payloadHashes = hashPayload(staging)
                     hashes.write(payloadHashes)
+                    // Agent uploads always have a fresh target. Write their proof before
+                    // promotion so a metadata write failure cannot strand an unmarked DLL.
+                    if (agentHash != null) {
+                        check(payloadHashes == mapOf(source.name to agentHash))
+                        DiskFaults.step("agent-provenance")
+                        provenance(id, version)
+                            .write(
+                                PayloadProvenance(
+                                    file.origin,
+                                    payloadHashes = payloadHashes,
+                                    agentHash = agentHash,
+                                )
+                            )
+                    }
                     val stamp = Files.createTempFile(root, "generation-", ".txt")
                     try {
                         stamp.writeText(java.util.UUID.randomUUID().toString())
@@ -424,11 +442,58 @@ internal constructor(
                 } finally {
                     deleteTree(staging)
                 }
-                val record = PayloadProvenance(file.origin, verifiedHash, hashPayload(target))
-                provenance(id, version).write(record)
-                if (verifiedHash != null) registryPayload(id, version).write(record)
-                undoUntil[id] = undoClock() + 9000
+                if (agentHash == null) {
+                    val record = PayloadProvenance(file.origin, verifiedHash, hashPayload(target))
+                    provenance(id, version).write(record)
+                    if (verifiedHash != null) registryPayload(id, version).write(record)
+                    undoUntil[id] = undoClock() + 9000
+                }
             }
+        }
+
+    /** Never trust a backup provenance record: a later UI import may own the same path. */
+    private fun agentDll(id: String, version: String): Path? {
+        val record = safe(home, "provenance/$id/$version.json")
+        if (!record.isRegularFile()) return null
+        val proof = json.decodeFromString<PayloadProvenance>(record.readText())
+        val hash = proof.agentHash ?: return null
+        if (proof.origin != PayloadOrigin.LOCAL_FILE) return null
+        val dir = version(id, version)
+        val file = dir.listDirectoryEntries().singleOrNull() ?: return null
+        if (isLink(file) || !file.isRegularFile() || !file.extension.equals("dll", true))
+            return null
+        return file.takeIf {
+            proof.payloadHashes == mapOf(file.name to hash) && digest(file) == hash
+        }
+    }
+
+    /** Include orphans from earlier failed cleanup. A UI Undo can still restore older versions. */
+    internal fun obsoleteAgentBuilds(id: String, keep: Set<String>): Set<String> {
+        if ((undoUntil[id] ?: 0) >= undoClock()) return emptySet()
+        val dir = safe(storeRoot, component(id))
+        if (!dir.isDirectory()) return emptySet()
+        return dir.listDirectoryEntries().mapNotNullTo(mutableSetOf()) { path ->
+            val version = path.name
+            version.takeIf {
+                version !in keep &&
+                    runCatching { agentDll(id, version) != null }.getOrDefault(false)
+            }
+        }
+    }
+
+    /** Called on the disk queue after committing the reduced Library or undoing a failed batch. */
+    internal suspend fun discardAgentBuild(id: String, version: String) =
+        mutex.withLock {
+            val dll = agentDll(id, version) ?: return@withLock
+            DiskFaults.step("agent-discard")
+            Files.delete(dll)
+            Files.delete(dll.parent)
+            for (dir in listOf("hashes", "provenance")) {
+                for (ext in listOf(".json.bak", ".json")) Files.deleteIfExists(
+                    safe(home, "$dir/$id/$version$ext")
+                )
+            }
+            Files.deleteIfExists(safe(home, "generations/$id-$version"))
         }
 
     override fun protect(ids: Set<String>) {
@@ -653,7 +718,39 @@ internal constructor(
         } > 256L * 1024 * 1024
     }
 
-    /** Only remove old recovery trees whose every byte also exists outside recovery. */
+    /**
+     * Old versions backed up the ownership record on every apply. Only accept the exact
+     * single-record transaction layout, never a displaced player file or an external tree.
+     */
+    private fun adoptionBackup(folder: Path): Path? {
+        if (folder.parent != home.resolve("recovery") || !folder.name.endsWith(".txn")) return null
+        return runCatching {
+                val id = java.util.UUID.fromString(folder.name.removeSuffix(".txn"))
+                val copy = folder.resolve("old-$id-0")
+                if (folder.listDirectoryEntries().singleOrNull() != copy || isLink(copy))
+                    return null
+                val file = copy.listDirectoryEntries().singleOrNull() ?: return null
+                if (!file.name.startsWith("adoption-") || isLink(file) || !file.isRegularFile())
+                    return null
+                val text = file.readText()
+                val old = json.decodeFromString<Placement>(text)
+                val root = old.gameRoot ?: return null
+                val name = "adoption-${Integer.toHexString(root.hashCode())}.json"
+                if (name != file.name || json.encodeToString(old) != text) return null
+                val target = safe(home, name)
+                if (json.decodeFromString<Placement>(target.readText()).gameRoot != root)
+                    return null
+                val index = safe(home, "recovery/${folder.name}.json")
+                val entry = json.decodeFromString<Map<String, String>>(index.readText())
+                if (entry["what"] != target.toString() || entry["copies"] != copy.toString())
+                    return null
+                if (home.resolve("transactions").resolve(folder.name).exists()) return null
+                index
+            }
+            .getOrNull()
+    }
+
+    /** Keep unique player files. Superseded NOMAD ownership records are not player data. */
     private suspend fun clearableRecovery(state: AppState): List<Path> {
         val scan = currentCoroutineContext().job
         val copies = recoveryCopies(scan)
@@ -684,9 +781,10 @@ internal constructor(
                 }
             }
         return candidates.filter { folder ->
-            Files.walk(folder).use { files ->
-                files.filter { it.isRegularFile() }.allMatch { digest(it, scan) in live }
-            }
+            adoptionBackup(folder) != null ||
+                Files.walk(folder).use { files ->
+                    files.filter { it.isRegularFile() }.allMatch { digest(it, scan) in live }
+                }
         }
     }
 
@@ -706,7 +804,11 @@ internal constructor(
                     }
                 }
                 // Recompute after retention: a payload just deleted cannot protect recovery.
-                clearableRecovery(state).forEach(::deleteTree)
+                clearableRecovery(state).forEach { folder ->
+                    val index = adoptionBackup(folder)
+                    deleteTree(folder)
+                    index?.deleteIfExists()
+                }
             }
         }
 }

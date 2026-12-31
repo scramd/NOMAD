@@ -100,7 +100,7 @@ private fun success(block: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject 
 
 private val modPermissions = setOf(TOGGLE, VERSION, IMPORT, INSTALL)
 
-private fun Grant.help(s: AppState) = success {
+private fun Grant.help() = success {
     put(
         "usage",
         "agent <command> --json [--stdin]. For arguments, use --stdin and send one UTF-8 JSON object. Use profile IDs from status.",
@@ -139,7 +139,7 @@ private fun Grant.help(s: AppState) = success {
                 if (replace)
                     put(
                         "replace",
-                        "Replace a local DLL in every profile, preserving switches. Omit on and do not list that ID in versions. With multiple profiles, grant All profiles.",
+                        "To update an existing local mod, always use replace. Importing it again creates a duplicate. Use the ID from inspect with source LOCAL. Omit on and versions for that ID. If another profile has it on, ask for All profiles access. Profiles that turn it on later get the new build. Note version from inspect first. To go back, select it with versions.",
                     )
                 putJsonObject("example") {
                     put("profile", profileId ?: "ID")
@@ -150,7 +150,7 @@ private fun Grant.help(s: AppState) = success {
                                 put("sha256", "64 hex digits")
                                 if (TOGGLE in permissions) put("on", true)
                             }
-                            if (replace && (profileId == null || s.profiles.size == 1))
+                            if (replace)
                                 addJsonObject {
                                     put("replace", "local mod ID")
                                     put("path", "absolute replacement DLL path")
@@ -361,7 +361,7 @@ internal suspend fun dispatch(
     val fields = Json.parseToJsonElement(op.example).jsonObject.keys
     if (args.keys.any { it !in fields }) deny("Unexpected argument. See agent help.")
     when (command) {
-        "help" -> return grant.help(snapshot)
+        "help" -> return grant.help()
         "status" -> return grant.status(snapshot)
         "inspect" -> return inspect(snapshot, grant.target(snapshot, args))
         "catalog" -> return catalog(snapshot, args.string("query"))

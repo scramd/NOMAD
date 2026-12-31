@@ -196,6 +196,10 @@ private fun AgentForm(model: AppModel, state: AppState, draft: AgentDraft) {
     if (DELETE in draft.permissions) Label("Only inactive profiles other than Default can be deleted.", color = c.warn)
     if (LAUNCH in draft.permissions) Label("Launching the game follows your settings. Closing NOMAD ends access.", color = c.warn)
     if (STOP in draft.permissions) Label("Stopping the game can lose unsaved progress.", color = c.warn)
+    if (IMPORT in draft.permissions && VERSION in draft.permissions) {
+        Label("Replacing a local file keeps each switch as it is. Profiles that turn the mod on later get the new build.", color = c.text2)
+        if (!draft.allProfiles && state.profiles.size > 1) Label("If another profile has the mod on, replacement requires All profiles.", color = c.text2)
+    }
     if (IMPORT in draft.permissions || INSTALL in draft.permissions)
         Label("Mods can run code when the game starts. Only allow installs from sources you trust.", color = c.warn)
     Heading("Duration")

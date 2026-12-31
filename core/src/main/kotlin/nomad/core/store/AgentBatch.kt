@@ -10,6 +10,7 @@ import nomad.core.io.*
 import nomad.core.io.real.*
 import nomad.core.model.*
 import nomad.core.rules.hasProblem
+import nomad.core.rules.isOn
 import nomad.core.rules.packManaged
 
 /** Only these fixed diagnostics may be forwarded to the command-line client. */
@@ -112,16 +113,47 @@ private fun AgentFile.stage(directory: Path): DownloadedFile {
     return DownloadedFile(file.toString(), PayloadOrigin.LOCAL_FILE, expected)
 }
 
-private suspend fun ModStore.addAgentFile(key: AgentVersion, file: DownloadedFile) {
+private suspend fun ModStore.addAgentFile(
+    key: AgentVersion,
+    file: DownloadedFile,
+    created: MutableList<AgentVersion>,
+) {
     val (id, version) = key
     if (this is RealModStore && hasVersion(id, version)) {
         batchCheck(matchesAgentPayload(id, version, file)) { "A stored version would be replaced." }
     } else {
         put(id, version, file)
+        if (file.origin == PayloadOrigin.LOCAL_FILE) created += key
         if (this is RealModStore)
             batchCheck(matchesAgentPayload(id, version, file)) {
                 "The stored mod did not pass verification."
             }
+    }
+}
+
+/** Cleanup is optional. A failed cleanup must not change the result of a committed batch. */
+private suspend fun AppStore.cleanAgentBuilds(store: RealModStore, retired: List<AgentVersion>) {
+    try {
+        pendingAgentCleanup += retired
+        if (
+            pendingAgentCleanup.isEmpty() ||
+                io.gameFolder.recoveryPending ||
+                state.value.deferredModChange
+        )
+            return
+        pendingAgentCleanup.removeAll {
+            it.version in state.value.installed[it.id]?.versions.orEmpty()
+        }
+        (io.persistence as? RealPersistence)?.prepareAgentCleanup(
+            pendingAgentCleanup.groupBy({ it.id }, { it.version })
+        )
+        for (key in pendingAgentCleanup.toList()) {
+            runCatching { store.discardAgentBuild(key.id, key.version) }
+                .onSuccess { pendingAgentCleanup.remove(key) }
+                .onFailure { io.logger.error("clean up agent build", it) }
+        }
+    } catch (e: Exception) {
+        io.logger.error("prepare agent cleanup", e)
     }
 }
 
@@ -144,6 +176,9 @@ internal suspend fun AppStore.agentBatch(
         val installed = before.installed.toMutableMap()
         val local = mutableListOf<CatalogMod>()
         val replacements = mutableMapOf<String, LocalReplacement>()
+        val store = io.modStore as? RealModStore
+        val created = mutableListOf<AgentVersion>()
+        val obsolete = mutableListOf<AgentVersion>()
         val imported = mutableListOf<String>()
         val transfers = mutableMapOf<AgentVersion, DownloadedFile>()
         val staging =
@@ -157,15 +192,18 @@ internal suspend fun AppStore.agentBatch(
                 val id = request.replace ?: localModId(path, hash)
                 imported += id
                 if (request.replace != null) {
-                    batchCheck(allProfiles || before.profiles.size == 1) {
-                        "Replacing a shared file requires All profiles."
-                    }
                     val current = batchValue(before.installed[id]) { "Unknown replacement mod ID." }
                     batchCheck(current.source == ModSource.LOCAL) {
                         "Cannot replace a registry mod with a local file."
                     }
                     batchCheck(before.profiles.none { packManaged(before, id, it.id) }) {
                         "Cannot replace a mod managed by a pack."
+                    }
+                    batchCheck(
+                        allProfiles ||
+                            before.profiles.none { it.id != profileId && isOn(before, id, it.id) }
+                    ) {
+                        "Another profile uses this mod. Ask the player for All profiles access. Do not import it as a new mod."
                     }
                     batchCheck(id !in replacements) { "Replace each mod ID only once." }
                     batchCheck(request.on == null) {
@@ -174,7 +212,11 @@ internal suspend fun AppStore.agentBatch(
                     batchCheck(batch.versions.none { it.id == id }) {
                         "Do not select a version for a mod being replaced."
                     }
-                    val replacement = LocalReplacement(path.name)
+                    val previous =
+                        current.profiles.values.map { it.version }.toSet() + current.defaultVersion
+                    val retire = store?.obsoleteAgentBuilds(id, previous).orEmpty()
+                    obsolete += retire.map { AgentVersion(id, it) }
+                    val replacement = LocalReplacement(path.name, retire)
                     replacements[id] = replacement
                     installed[id] = replacement.update(current)
                     transfers[AgentVersion(id, replacement.version)] = file
@@ -278,15 +320,23 @@ internal suspend fun AppStore.agentBatch(
                     "A registry download failed verification."
                 }
             }
-            commitAgentBatch(before, next, changed + imported, checkAccess) {
+            commitAgentBatch(
+                before,
+                next,
+                changed + imported,
+                checkAccess,
+                cleanup = { committed ->
+                    val retired = if (committed) obsolete else created
+                    if (store != null) cleanAgentBuilds(store, retired)
+                },
+            ) {
                 for ((id, version) in active + versions) {
                     if (AgentVersion(id, version) !in transfers)
                         batchCheck(io.modStore.hasVersion(id, version)) {
                             "A required version is missing."
                         }
                 }
-                val store = io.modStore
-                if (store is RealModStore) {
+                if (store != null) {
                     for ((id, replacement) in replacements) {
                         val current = before.installed.getValue(id)
                         val file = transfers.getValue(AgentVersion(id, replacement.version))
@@ -305,7 +355,7 @@ internal suspend fun AppStore.agentBatch(
                 }
                 for ((key, file) in transfers) {
                     checkAccess()
-                    io.modStore.addAgentFile(key, file)
+                    io.modStore.addAgentFile(key, file, created)
                 }
             }
             imported

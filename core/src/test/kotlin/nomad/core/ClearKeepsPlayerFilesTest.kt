@@ -181,6 +181,36 @@ class ClearKeepsPlayerFilesTest {
     }
 
     @Test
+    fun clearOnlyDiscardsSupersededNomadAdoptionRecords() = runBlocking {
+        val record =
+            home.resolve("adoption-${Integer.toHexString(game.toString().hashCode())}.json")
+        val staging = home.resolve("staging").createDirectories().resolve("next")
+        fun replace(version: Int) {
+            val value = Placement(gameRoot = game.toString(), epoch = version.toString())
+            staging.writeText(json.encodeToString(value))
+            replaceTree(record, staging, home.resolve("transactions"))
+        }
+        replace(1)
+        replace(2)
+        val recovery = home.resolve("recovery")
+        val clean = recovery.listDirectoryEntries("*.txn").single()
+        replace(3)
+        val mixed = recovery.listDirectoryEntries("*.txn").single { it != clean }
+        val personal = mixed.listDirectoryEntries().single().resolve("player.txt")
+        personal.writeText("mine")
+        replace(4)
+        val damaged = recovery.listDirectoryEntries("*.txn").single { it != clean && it != mixed }
+        val changed = damaged.listDirectoryEntries().single().resolve(record.name)
+        changed.writeText("not a NOMAD record")
+        clearAfterRestart(AppState(game = GameInfo(game.toString())))
+        assertFalse(clean.exists())
+        assertFalse(recovery.resolve("${clean.name}.json").exists())
+        assertEquals("mine", personal.readText())
+        assertEquals("not a NOMAD record", changed.readText())
+        assertEquals("4", json.decodeFromString<Placement>(record.readText()).epoch)
+    }
+
+    @Test
     fun recoveryCopiesDoNotCountAsDuplicatesOfEachOther() = runBlocking {
         fun recoveryCopy(name: String, text: String): Path {
             val copy = game.resolve(".nnomm/recovery/$name.txn/old-1")

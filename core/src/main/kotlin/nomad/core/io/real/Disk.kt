@@ -256,6 +256,25 @@ class RealPersistence(home: Path, notice: (String) -> Unit = {}) : StatePersiste
             }
         }
 
+    /**
+     * A normal save backs up the *previous* Library. Refresh it before retiring any of its
+     * payloads, just as the next autosave would, without touching unrelated backups.
+     */
+    internal fun prepareAgentCleanup(retiring: Map<String, List<String>>) =
+        synchronized(state) {
+            fun references(text: String): Boolean {
+                val installed = json.decodeFromString<SavedState>(text).installed
+                return retiring.any { (id, versions) ->
+                    installed[id]?.versions?.any { it in versions } == true
+                }
+            }
+            val backup = state.path.resolveSibling("state.json.bak")
+            val current = if (state.path.exists()) state.path.readText() else null
+            check(current == null || !references(current))
+            if (backup.exists() && references(backup.readText()))
+                atomic(backup, checkNotNull(current))
+        }
+
     override suspend fun save(state: AppState) =
         withContext(Dispatchers.IO) {
             if (settings.read() != state.settings) settings.write(state.settings)
@@ -706,16 +725,18 @@ internal fun replaceTrees(
         )
         afterCommit?.let { atomic(it.first, it.second) }
         DiskFaults.step("ownership-published")
-        indexRecovery(journals, journal, prepared)
-        prepared.forEachIndexed { index, tx ->
-            val previous = Path.of(tx.previous)
-            if (keepPrevious && previous.exists()) {
+        // A completed transaction without a retained copy needs no recovery index.
+        // Interrupted transactions still use the full journal in recoverTransactions.
+        val retained =
+            if (keepPrevious) prepared.filter { Path.of(it.previous).exists() } else emptyList()
+        if (retained.isNotEmpty()) {
+            indexRecovery(journals, journal, retained)
+            for (tx in retained) {
                 val recovery = recoveryPath(journals, journal, tx)
                 Files.createDirectories(recovery.parent)
-                Files.move(previous, recovery)
+                Files.move(Path.of(tx.previous), recovery)
             }
         }
-        indexRecovery(journals, journal, prepared)
         prepared.forEach {
             val previous = Path.of(it.previous)
             deleteTree(previous)

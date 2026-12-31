@@ -246,13 +246,34 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             action()
         }
 
+    // Disk queue only. Also retry locked files from a failed first import, which has no row.
+    internal val pendingAgentCleanup = mutableSetOf<AgentVersion>()
+
     internal suspend fun commitAgentBatch(
         before: AppState,
         next: AppState,
         requested: Set<String>,
         checkAccess: () -> Unit,
+        cleanup: suspend (committed: Boolean) -> Unit = {},
         prepare: suspend () -> Unit,
     ) = diskAwait {
+        // Keep cleanup in this disk operation, even if the client disconnects while it runs.
+        try {
+            applyAgentBatch(before, next, requested, checkAccess, prepare)
+        } catch (e: Exception) {
+            cleanup(false)
+            throw e
+        }
+        cleanup(true)
+    }
+
+    private suspend fun applyAgentBatch(
+        before: AppState,
+        next: AppState,
+        requested: Set<String>,
+        checkAccess: () -> Unit,
+        prepare: suspend () -> Unit,
+    ) {
         fun validate() {
             val current = state.value
             checkAgentReady(current, before.profileId)

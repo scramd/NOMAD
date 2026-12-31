@@ -68,7 +68,7 @@ Use one `batch` request for related changes. For example, with permission to cha
 
 ### Replace a local DLL in place
 
-Use `inspect` to find the existing `LOCAL` mod ID. Include it as `replace` in an import instead of adding another Library entry. For example, substitute the active profile ID, the mod ID, the absolute path and the actual SHA-256 of your build:
+**To update an existing local mod, always use replace. Importing it again creates a duplicate.** Use `inspect` to find its ID (source `LOCAL`). Include it as `replace` in an import instead of adding another Library entry. For example, substitute the active profile ID, the mod ID, the absolute path and the actual SHA-256 of your build:
 
 ```json
 {
@@ -81,9 +81,19 @@ Use `inspect` to find the existing `LOCAL` mod ID. Include it as `replace` in an
 }
 ```
 
-- **Test local mods** includes both required permissions: **Import local mods** and **Change mod versions**. If NOMAD has more than one profile, choose **All profiles**. Like **Replace the file** in the Library, this changes the shared file and default version even for profiles where the mod is off. A one-profile grant works only when that is the only profile.
-- The ID and switches stay the same. Omit `on` and do not list the same ID in `versions`. To change a switch in the active profile, use `enable` or `disable` with switch permission. NOMAD keeps previous files in its store, not as separate Library entries.
+- **Test local mods** includes both required permissions: **Import local mods** and **Change mod versions**. Use **One profile** unless another profile has the mod switched on. In that case, ask the player for **All profiles** access. Like **Replace the file** in the Library, replacement changes the shared file. Profiles that turn the mod on later get the new build.
+- The ID and switches stay the same. Omit `on` and do not list the same ID in `versions`. To change a switch in the active profile, use `enable` or `disable` with switch permission.
 - You can mix replacements, new imports and other changes in one batch. The returned `imported` IDs follow request order. Use each replacement ID once. NOMAD rejects unknown IDs, registry mods, mods managed by any pack and unchanged DLLs.
+
+### Go back to the previous build
+
+Before replacing a mod, note its `version` from `inspect`. NOMAD keeps the new agent build and the versions selected immediately before replacement in each profile. After a successful save, NOMAD removes older unmodified agent builds unless a Library Undo still needs them. A later replacement retries cleanup. Files added through the Library and older builds without an agent marker are kept.
+
+To go back in the active profile, check that the previous version is still in `inspect` under `versions`. Use **Change mod versions** and send this batch with the IDs and version from `inspect`. This does not change other profiles.
+
+```json
+{"profile":"PROFILE_ID","versions":[{"id":"MOD_ID","version":"PREVIOUS_VERSION"}]}
+```
 
 ## If a command fails
 

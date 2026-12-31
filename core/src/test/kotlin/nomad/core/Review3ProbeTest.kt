@@ -115,7 +115,8 @@ class Review3ProbeTest {
             assertTrue(folder.applySucceeded, folder.applyProblems.value.toString())
             assertTrue(bytes(home.resolve("recovery")) < 1_000_000, "Cache copied on apply $i")
         }
-        Files.list(home.resolve("recovery"))
+        // A clean deployment can now leave no recovery directory at all.
+        Files.list(home.resolve("recovery").createDirectories())
             .use { it.toList() }
             .forEach { Files.setLastModifiedTime(it, FileTime.fromMillis(0)) }
         store.clearUnused(

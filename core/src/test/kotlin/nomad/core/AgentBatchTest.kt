@@ -18,7 +18,8 @@ class AgentBatchTest {
     private val home = Files.createTempDirectory("nomad-batch-test-")
     private val game = home.resolve("game").createDirectories()
     private val plugins = game.resolve("BepInEx/plugins")
-    private val payloads = RealModStore(home)
+    private var now = 10000L
+    private val payloads = RealModStore(home, null, { now }) { emptyList() }
     private val persistence = RealPersistence(home)
 
     @AfterTest fun cleanup() = deleteTree(home)
@@ -104,11 +105,12 @@ class AgentBatchTest {
         profiles: List<Profile> = listOf(Profile("default", "Default"), Profile("test", "Test")),
         installed: Map<String, InstalledMod> = emptyMap(),
         running: () -> Boolean = { false },
+        notice: (String) -> Unit = {},
         test: suspend AppStore.() -> Unit,
     ) = runBlocking {
         game.resolve("NuclearOption.exe").createFile()
         game.resolve("BepInEx/core").createDirectories().resolve("BepInEx.dll").writeText("loader")
-        val folder = RealGameFolder(home, payloads, downloader, running = running)
+        val folder = RealGameFolder(home, payloads, downloader, running = running, notice = notice)
         val io =
             Demo.io()
                 .copy(
@@ -137,42 +139,266 @@ class AgentBatchTest {
     }
 
     @Test
-    fun cliReplacesInPlaceAndRequiresImportAndVersion() =
-        fixture(profiles = listOf(Profile("test", "Test"))) {
-            val old = dll("Pilot.Core.dll", 1)
-            val id = agentBatch("test", AgentBatch(imports = listOf(old.request()))) {}.single()
-            val build = dll("Pilot.Core.dll", 2).replacing(id)
-            val args = buildJsonObject { put("imports", Json.encodeToJsonElement(listOf(build))) }
-            AgentAccess(this, home).use { access ->
-                for (permission in listOf(Permission.IMPORT, Permission.VERSION)) {
-                    access.start("test", setOf(permission), 15)
-                    assertContains(
-                        cli("batch", args, false).getValue("error").jsonPrimitive.content,
-                        "Permission required",
-                    )
-                    access.stop()
-                }
-                access.start(
-                    "test",
-                    setOf(Permission.READ, Permission.IMPORT, Permission.VERSION),
-                    15,
-                )
-                val help = cli("help").getValue("commands").jsonObject.getValue("batch").jsonObject
-                assertContains(help.getValue("example").toString(), "replace")
-                assertEquals(
-                    id,
-                    cli("batch", args).getValue("imported").jsonArray.single().jsonPrimitive.content,
-                )
-                val row = cli("inspect").getValue("mods").jsonArray.single().jsonObject
-                assertEquals(id, row.getValue("id").jsonPrimitive.content)
-                assertTrue(row.getValue("on").jsonPrimitive.boolean)
-                assertEquals(build.sha256, digest(plugins.resolve(id).resolve(old.name)))
+    fun cliReplacesInPlaceAndRequiresImportAndVersion() = fixture {
+        val old = dll("Pilot.Core.dll", 1)
+        val id = agentBatch("test", AgentBatch(imports = listOf(old.request()))) {}.single()
+        val off = newProfile("Off", copyCurrent = false, activate = false)
+        val build = dll("Pilot.Core.dll", 2).replacing(id)
+        val args = buildJsonObject { put("imports", Json.encodeToJsonElement(listOf(build))) }
+        AgentAccess(this, home).use { access ->
+            for (permission in listOf(Permission.IMPORT, Permission.VERSION)) {
+                access.start("test", setOf(permission), 15)
                 assertContains(
                     cli("batch", args, false).getValue("error").jsonPrimitive.content,
-                    "identical",
+                    "Permission required",
                 )
+                access.stop()
+            }
+            access.start("test", setOf(Permission.READ, Permission.IMPORT, Permission.VERSION), 15)
+            val help = cli("help").getValue("commands").jsonObject.getValue("batch").jsonObject
+            assertContains(help.getValue("example").toString(), "replace")
+            assertEquals(
+                id,
+                cli("batch", args).getValue("imported").jsonArray.single().jsonPrimitive.content,
+            )
+            val row = cli("inspect").getValue("mods").jsonArray.single().jsonObject
+            assertEquals(id, row.getValue("id").jsonPrimitive.content)
+            assertTrue(row.getValue("on").jsonPrimitive.boolean)
+            assertEquals(build.sha256, digest(plugins.resolve(id).resolve(old.name)))
+            val mod = state.value.installed.getValue(id)
+            assertEquals(ProfileMod(false, mod.defaultVersion), mod.profiles[off])
+            assertContains(
+                cli("batch", args, false).getValue("error").jsonPrimitive.content,
+                "identical",
+            )
+        }
+    }
+
+    private fun stored(id: String) =
+        home
+            .resolve("mods/$id")
+            .listDirectoryEntries()
+            .filter { it.isDirectory() && !it.name.startsWith(".") }
+            .map { it.name }
+            .toSet()
+
+    @Test
+    fun fiftyUpdatesKeepOnlyThePreviousAgentBuildAndNoRecoveryClutter() {
+        val notices = mutableListOf<String>()
+        fixture(notice = { notices.add(it) }) {
+            val file = dll("Pilot.dll")
+            val id = agentBatch("test", AgentBatch(imports = listOf(file.request()))) {}.single()
+            var previous = ""
+            for (i in 1..50) {
+                previous = state.value.installed.getValue(id).defaultVersion
+                val build = dll(file.name, i.toByte()).replacing(id)
+                agentBatch("test", AgentBatch(imports = listOf(build))) {}
+                val current = state.value.installed.values.single()
+                val expected = setOf(previous, current.defaultVersion)
+                assertEquals(expected, current.versions)
+                assertEquals(expected, stored(id))
+                assertEquals(
+                    expected,
+                    state.value.catalog.single().versions.map { it.version }.toSet(),
+                )
+                assertEquals(build.sha256, digest(plugins.resolve(id).resolve(file.name)))
+            }
+            assertEquals(stored(id), persistence.load()!!.installed.getValue(id).versions)
+            assertFalse(notices.any { "Recovery copies" in it })
+            assertFalse(payloads.recoveryOverLimit())
+            val recovery = home.resolve("recovery")
+            assertTrue(!recovery.exists() || recovery.listDirectoryEntries().isEmpty())
+            agentBatch("test", AgentBatch(versions = listOf(AgentVersion(id, previous)))) {}
+            assertEquals(49, plugins.resolve(id).resolve(file.name).readBytes().last().toInt())
+        }
+    }
+
+    @Test
+    fun neverPrunesUiFilesOrAlteredAgentBuilds() = fixture {
+        val original = dll("Manual.dll")
+        addLocal(original.toString())
+        awaitDiskIdle()
+        val mod = state.value.installed.values.single()
+        replaceLocal(mod.id, dll("Manual.dll", 1).toString())
+        awaitDiskIdle()
+        val manual = state.value.installed.getValue(mod.id).versions
+        now += 10000
+        suspend fun update(n: Byte) {
+            agentBatch(
+                "test",
+                AgentBatch(imports = listOf(dll("Manual.dll", n).replacing(mod.id))),
+            ) {}
+        }
+        update(2)
+        val edited = state.value.installed.getValue(mod.id).defaultVersion
+        val changed = payloads.version(mod.id, edited).resolve("Manual.dll")
+        changed.writeText("player edit")
+        update(3)
+        update(4)
+        update(5)
+        assertTrue(stored(mod.id).containsAll(manual + edited))
+        assertEquals(5, stored(mod.id).size)
+        assertEquals("player edit", changed.readText())
+    }
+
+    @Test
+    fun aLibraryUndoStillRestoresTheAgentDll() = fixture {
+        val old = dll("Pilot.dll").request()
+        val id = agentBatch("test", AgentBatch(imports = listOf(old))) {}.single()
+        replaceLocal(id, dll("Pilot.dll", 1).toString())
+        awaitDiskIdle()
+        agentBatch("test", AgentBatch(imports = listOf(dll("Pilot.dll", 2).replacing(id)))) {}
+        undo()
+        awaitDiskIdle()
+        assertEquals(old.sha256, digest(plugins.resolve(id).resolve("Pilot.dll")))
+        assertTrue(state.value.applyProblems.isEmpty())
+    }
+
+    @Test
+    fun nextReplacementRetriesFailedCleanupAndTheBackupStillLoads() = fixture {
+        val id =
+            agentBatch("test", AgentBatch(imports = listOf(dll("a.dll").request()))) {}.single()
+        suspend fun update(n: Byte) {
+            agentBatch("test", AgentBatch(imports = listOf(dll("a.dll", n).replacing(id)))) {}
+        }
+        update(1)
+        DiskFaults.step = { if (it == "agent-discard") throw java.io.IOException("locked") }
+        try {
+            update(2)
+        } finally {
+            DiskFaults.step = {}
+        }
+        assertEquals(3, stored(id).size)
+        update(3)
+        assertEquals(2, stored(id).size)
+        val restore = home.resolve("restore").createDirectory()
+        home.resolve("state.json.bak").copyTo(restore.resolve("state.json.bak"))
+        restore.resolve("state.json").writeText("broken")
+        val recovered = assertNotNull(RealPersistence(restore).load())
+        assertEquals(stored(id), recovered.installed.getValue(id).versions)
+        assertEquals(gamePlan(state.value), gamePlan(recovered))
+    }
+
+    @Test
+    fun unrelatedBatchRetriesCleanupOfALockedFailedImport() = fixture {
+        val file = dll("orphan.dll")
+        val version = digest(file).take(12)
+        val id = localModId(file, digest(file))
+        DiskFaults.step = { if (it == "agent-discard") throw java.io.IOException("locked") }
+        try {
+            assertFailsWith<IllegalStateException> {
+                agentBatch("test", AgentBatch(imports = listOf(file.request()))) {
+                    check(!payloads.version(id, version).exists()) { "Access ended" }
+                }
+            }
+        } finally {
+            DiskFaults.step = {}
+        }
+        assertTrue(payloads.hasVersion(id, version))
+        assertTrue(state.value.installed.isEmpty())
+        agentBatch("test", AgentBatch(imports = listOf(dll("other.dll").request()))) {}
+        assertFalse(payloads.hasVersion(id, version))
+    }
+
+    @Test
+    fun aFailedAgentMarkerWriteCannotLeaveAnUnmarkedDll() = fixture {
+        val old = dll("Pilot.dll").request()
+        val id = agentBatch("test", AgentBatch(imports = listOf(old))) {}.single()
+        val before = stored(id)
+        DiskFaults.step = { if (it == "agent-provenance") throw java.io.IOException("read only") }
+        try {
+            assertFailsWith<java.io.IOException> {
+                agentBatch(
+                    "test",
+                    AgentBatch(imports = listOf(dll("next.dll", 2).replacing(id))),
+                ) {}
+            }
+        } finally {
+            DiskFaults.step = {}
+        }
+        assertEquals(before, stored(id))
+        assertEquals(old.sha256, digest(plugins.resolve(id).resolve("Pilot.dll")))
+    }
+
+    @Test
+    fun replacementKeepsEachProfilesLastSelectionForOneUpdate() = fixture {
+        val id =
+            agentBatch("test", AgentBatch(imports = listOf(dll("a.dll").request()))) {}.single()
+        val first = state.value.installed.getValue(id).defaultVersion
+        suspend fun update(n: Byte) {
+            agentBatch("test", AgentBatch(imports = listOf(dll("a.dll", n).replacing(id)))) {}
+        }
+        update(1)
+        val second = state.value.installed.getValue(id).defaultVersion
+        agentBatch("test", AgentBatch(versions = listOf(AgentVersion(id, first)))) {}
+        update(2)
+        assertEquals(3, stored(id).size)
+        assertTrue(stored(id).containsAll(setOf(first, second)))
+        update(3)
+        assertEquals(2, stored(id).size)
+    }
+
+    @Test
+    fun verifiesTheReplacedDllAfterPlacementAndUndoesCorruption() = fixture {
+        val old = dll("Pilot.dll").request()
+        val id = agentBatch("test", AgentBatch(imports = listOf(old))) {}.single()
+        val before = state.value.installed
+        val build = dll("Pilot.dll", 1).replacing(id)
+        val deployed = plugins.resolve(id).resolve("Pilot.dll")
+        var corrupted = false
+        DiskFaults.beforeMove = { target ->
+            if (
+                !corrupted &&
+                    target.name.startsWith("adoption-") &&
+                    digest(deployed) == build.sha256
+            ) {
+                deployed.writeText("damaged after placement")
+                corrupted = true
             }
         }
+        try {
+            val error =
+                assertFailsWith<AgentBatchError> {
+                    agentBatch("test", AgentBatch(imports = listOf(build))) {}
+                }
+            val cause = generateSequence<Throwable>(error) { it.cause }.last()
+            assertContains(cause.message!!, "differs from its stored copy")
+        } finally {
+            DiskFaults.beforeMove = {}
+        }
+        assertTrue(corrupted)
+        assertEquals(old.sha256, digest(deployed))
+        assertEquals(before, persistence.load()!!.installed)
+        assertEquals(before.getValue(id).versions, stored(id))
+    }
+
+    @Test
+    fun pendingUiReplacementBlocksBothDispatchAndBatchPreflight() = fixture {
+        val id =
+            agentBatch("test", AgentBatch(imports = listOf(dll("a.dll").request()))) {}.single()
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val resume = java.util.concurrent.CountDownLatch(1)
+        DiskFaults.beforeMove = { target ->
+            if (target.parent == home.resolve("mods/$id")) {
+                entered.countDown()
+                check(resume.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            }
+        }
+        try {
+            replaceLocal(id, dll("a.dll", 1).toString())
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(state.value.replacing(id))
+            assertFailsWith<AgentBatchError> { checkAgentReady(state.value, "test") }
+            val grant = Grant("test", setOf(Permission.TOGGLE), Long.MAX_VALUE)
+            val args = buildJsonObject { put("disable", Json.encodeToJsonElement(listOf(id))) }
+            assertFailsWith<AgentError> { dispatch(this, grant, "batch", args) {} }
+        } finally {
+            DiskFaults.beforeMove = {}
+            resume.countDown()
+        }
+        awaitDiskIdle()
+        assertTrue(state.value.localChanges.isEmpty())
+    }
 
     @Test
     fun replacementsAndNewImportsShareOneDeployment() = fixture {
@@ -308,6 +534,7 @@ class AgentBatchTest {
             DiskFaults.beforeMove = {}
         }
         assertTrue(sawFirst)
+        for (id in ids) assertEquals(before.getValue(id).versions, stored(id))
         assertEquals(before, state.value.installed)
         assertEquals(before, persistence.load()?.installed)
         for ((file, id) in old.zip(ids)) assertEquals(
@@ -498,6 +725,7 @@ class AgentBatchTest {
         }
         assertTrue(state.value.installed.isEmpty())
         assertFalse(plugins.resolve(id).exists())
+        assertFalse(payloads.hasVersion(id, hash.take(12)))
         assertEquals(listOf(id), agentBatch("test", batch) {})
     }
 
