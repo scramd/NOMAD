@@ -70,8 +70,9 @@
 .side h3 { font-size: 12px; font-weight: 500; color: var(--text-3); padding: 0 4px 0 9px; height: 28px; margin-top: 14px; display: flex; align-items: center; justify-content: space-between; }
 .prof-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .prof .dot { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
-.prof .dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--text-3); }
-.prof.act .dot::before { background: var(--on); border-color: var(--on); }
+.prof:not(.act) .dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--text-3); }
+.prof.act .dot { color: var(--on); }
+.prof.act .dot .i { stroke-width: 2.5; }
 .prof.act { color: var(--text); }
 .prof .tail { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 11.5px; }
 .prof .tail .upd { color: var(--accent-text); font-weight: 600; }
@@ -156,6 +157,7 @@ button.badge:hover { filter: brightness(1.15); }
 
 .ph { display: flex; align-items: center; gap: 8px; padding: 14px 18px 10px; flex-wrap: wrap; }
 .ph h1 { font-size: 20px; font-weight: 650; font-stretch: 112%; margin-right: 6px; }
+.ph [data-act="profmenu2"] { max-width: min(200px, 30%); }
 .ph .sub { color: var(--text-2); }
 .tools { display: flex; align-items: center; gap: 8px; padding: 0 18px 10px; flex-wrap: wrap; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; }
@@ -237,6 +239,9 @@ button.badge:hover { filter: brightness(1.15); }
 .tr.body.off .tog { opacity: .8; }
 
 
+.disabled-divider { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.disabled-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.switch-tag { flex: none; background: var(--strong); color: var(--strong-ink); font-weight: 650; font-stretch: 100%; }
 .lib-cols { grid-template-columns: 15px 30px 28px minmax(150px, 1fr) 132px 104px 62px 84px 24px; }
 .srv-cols { grid-template-columns: 18px minmax(230px, 2.6fr) minmax(110px, 1fr) 128px 96px 96px minmax(136px, 1fr); }
 .two .d-mis { display: none; }
@@ -339,6 +344,7 @@ button.badge:hover { filter: brightness(1.15); }
 .dlpop { position: absolute; left: 224px; bottom: 60px; width: 300px; z-index: 40; background: var(--raise); border: 1px solid var(--line-2); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .dlpop .q { display: flex; flex-direction: column; gap: 5px; }
 .toasts { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.nn:has(.bulk) .toasts { bottom: 60px; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 13px; border-radius: var(--r-lg); background: var(--strong); color: var(--strong-ink); box-shadow: var(--shadow); font-weight: 500; max-width: 92cqw; animation: rise .16s ease-out; }
 .toast button { height: 24px; padding: 0 8px; border-radius: 5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .toast button.x { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; text-decoration: none; }
@@ -402,6 +408,8 @@ html.standalone body { margin: 0; padding: 14px 16px; }
 
 /* narrow page area, for example with the detail panel open */
 @container main (max-width: 800px) {
+  .ph:has([data-act="useprofile"]) { gap: 6px; }
+  .ph:has([data-act="useprofile"]) .btn { padding-inline: 7px; }
   .lib-cols { grid-template-columns: 15px 30px 28px minmax(120px, 1fr) 118px 78px 24px; }
   .lib-cols .c-src, .lib-cols .c-size { display: none; }
   .srv-cols { grid-template-columns: 18px minmax(150px, 1.8fr) 84px 88px minmax(118px, 1fr); }
@@ -430,6 +438,9 @@ html.standalone body { margin: 0; padding: 14px 16px; }
   .panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(400px, 92%); z-index: 20; box-shadow: var(--shadow); }
   .only-narrow { display: inline-grid; }
   .prof .dot { display: none; } .prof .ini { display: grid; }
+  .prof.act .dot { display: grid; position: absolute; right: 2px; bottom: 1px; background: var(--side); border-radius: 50%; }
+  .prof.act.cur .dot { background: var(--raise-2); }
+  .prof.act .dot, .prof.act .dot .i { width: 14px; height: 14px; }
   .facets { display: none; }
   .facets.open { display: flex; position: absolute; left: 0; top: 0; bottom: 0; z-index: 15; background: var(--side); border-right: 1px solid var(--line); padding-top: 14px; box-shadow: var(--shadow); width: 210px; }
   .results { padding-left: 18px; }
@@ -728,7 +739,7 @@ const I = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 16 16" aria-hidden="t
 const S = {
   theme: 'dark', page: 'browse', profile: 'default', mock: 'normal', running: false,
   browse: { q: '', sort: 'downloads', view: 'grid', tags: [], tagMode: 'any', hideTags: [], hidePick: false, type: 'all', have: 'all', fits: false, facets: false, allTags: false },
-  lib: { filter: 'all', q: '', sort: 'name', dir: 1, sel: new Set(), anchor: null, focus: null },
+  lib: { viewed: null, switched: null, filter: 'all', q: '', sort: 'name', dir: 1, sel: new Set(), anchor: null, focus: null },
   srv: { q: '', chips: new Set(), sort: 'p', dir: -1 },
   set: { cat: 'game', q: '', scope: 'all', ov: { hardcore: { ownSettingsP: true, console: true }, friday: {}, default: {} } },
   panel: null, overlay: null, menu: null, dlpop: false,
@@ -737,34 +748,37 @@ const S = {
 const VAL = Object.fromEntries(SETTINGS.filter(s => 'val' in s).map(s => [s.key, s.val]));
 const setting = k => { const o = S.set.ov[S.profile]; return o && k in o ? o[k] : VAL[k]; };
 
-const profile = (id = S.profile) => PROFILES.find(p => p.id === id);
+// Only Library edits the viewed profile. Browse and Play still use the active one.
+const editId = () => (S.page === 'library' && S.lib.viewed) || S.profile;
+const editingActive = () => editId() === S.profile;
+const profile = (id = editId()) => PROFILES.find(p => p.id === id);
 // A profile name made unique: Squad, Squad (2), Squad (3). The profile `except` (being renamed) does not count.
 const uniqueName = (name, except) => { const taken = new Set(PROFILES.filter(p => p.id !== except).map(p => p.name.trim().toLowerCase())), base = name.trim(); if (!taken.has(base.toLowerCase())) return base; let n = 2; while (taken.has(`${base} (${n})`.toLowerCase())) n++; return `${base} (${n})`; };
 // The profile whose own settings are shown, and the way to join a server that is selected now.
 const setPid = () => S.set.scope === 'profile' && PROFILES.some(p => p.id === S.set.pid) ? S.set.pid : S.profile;
 const joinMode = () => S.srv.mode || (JOIN_MODES.find(m => m[1] === VAL.joinMods) || JOIN_MODES[0])[0];
 const isInst = id => S.mock !== 'empty' && !!INST[id];
-const isOn = (id, p = S.profile) => !!(isInst(id) && INST[id].on[p]);
+const isOn = (id, p = editId()) => !!(isInst(id) && INST[id].on[p]);
 // Each profile uses its own version of a mod. The store keeps every version that a profile uses.
-const verOf = (id, p = S.profile) => INST[id] ? ((INST[id].ver && INST[id].ver[p]) || INST[id].v) : null;
-const setVer = (id, v, p = S.profile) => { (INST[id].ver = INST[id].ver || {})[p] = v; };
-const packManaged = (id, p = S.profile) => { const q = profile(p); return !!(q && q.pack && q.pack.mods && q.pack.mods.includes(id)); };
+const verOf = (id, p = editId()) => INST[id] ? ((INST[id].ver && INST[id].ver[p]) || INST[id].v) : null;
+const setVer = (id, v, p = editId()) => { (INST[id].ver = INST[id].ver || {})[p] = v; };
+const packManaged = (id, p = editId()) => { const q = profile(p); return !!(q && q.pack && q.pack.mods && q.pack.mods.includes(id)); };
 const hasUpdate = id => isInst(id) && !MOD[id].local && !packManaged(id) && verOf(id) !== MOD[id].v;
 const updOf = id => MOD[id].upd + (isInst(id) && verOf(id) !== MOD[id].v ? 38 : 0);
 const usedIn = id => PROFILES.filter(p => isOn(id, p.id)).map(p => p.name);
 const dlOf = id => S.downloads.find(d => d.id === id && d.pct < 100);
 const installedIds = () => S.mock === 'empty' ? [] : Object.keys(INST);
-const onCount = (p = S.profile) => installedIds().filter(id => isOn(id, p)).length;
+const onCount = (p = editId()) => installedIds().filter(id => isOn(id, p)).length;
 const updates = () => installedIds().filter(hasUpdate);
 
 // Problems that the Library shows as badges on the row.
-function problems(id) {
+function problems(id, p = editId()) {
   const x = MOD[id], st = INST[id], out = [];
   if (!st) return out;
   if (st.problem === 'missing') out.push({ kind: 'danger', key: 'missing', text: 'File missing' });
-  if (isOn(id)) {
-    x.deps.forEach(d => { if (!isOn(d)) out.push({ kind: 'warn', key: 'dep', dep: d, text: 'Needs ' + MOD[d].name }); });
-    x.conflicts.concat(MODS.filter(o => o.conflicts.includes(id)).map(o => o.id)).forEach(c => { if (isOn(c)) out.push({ kind: 'warn', key: 'conflict', other: c, text: 'Conflicts with ' + MOD[c].name }); });
+  if (isOn(id, p)) {
+    x.deps.forEach(d => { if (!isOn(d, p)) out.push({ kind: 'warn', key: 'dep', dep: d, text: 'Needs ' + MOD[d].name }); });
+    x.conflicts.concat(MODS.filter(o => o.conflicts.includes(id)).map(o => o.id)).forEach(c => { if (isOn(c, p)) out.push({ kind: 'warn', key: 'conflict', other: c, text: 'Conflicts with ' + MOD[c].name }); });
   }
   if (VAL.warnOld && x.game !== GAME_VERSION) out.push({ kind: '', key: 'old', text: 'Made for ' + x.game });
   return out;
@@ -877,8 +891,8 @@ function libList() {
   const f = { on: id => isOn(id), off: id => !isOn(id), upd: hasUpdate, local: id => INST[id].source === 'local', prob: hasProblem }[l.filter];
   if (f) ids = ids.filter(f);
   if (l.q.trim()) ids = ids.filter(id => fuzzy(l.q.trim(), MOD[id].name));
-  const key = { name: id => MOD[id].name.toLowerCase(), size: id => MOD[id].size, upd: id => updOf(id), source: id => sourceOf(id), on: id => isOn(id) ? 0 : 1, ver: id => hasUpdate(id) ? 0 : 1 }[l.sort];
-  ids.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * l.dir || MOD[a].name.localeCompare(MOD[b].name));
+  const key = { name: id => MOD[id].name.toLowerCase(), size: id => MOD[id].size, upd: id => updOf(id), source: id => sourceOf(id), ver: id => hasUpdate(id) ? 0 : 1 }[l.sort];
+  ids.sort((a, b) => isOn(b) - isOn(a) || (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * l.dir || MOD[a].name.localeCompare(MOD[b].name));
   return ids;
 }
 const sourceOf = id => INST[id].source === 'local' ? 'Local file' : packManaged(id) ? 'Modpack' : 'Registry';
@@ -916,10 +930,10 @@ function toast(text, action, fn, ms = 7000) {
   setTimeout(() => { const i = S.toasts.indexOf(t); if (i >= 0) { S.toasts.splice(i, 1); render(); } }, ms);
 }
 let ticking = null;
-function download(id, kind) {
+function download(id, kind, p = editId()) {
   if (dlOf(id)) return;
   S.downloads = S.downloads.filter(d => d.id !== id);
-  S.downloads.push({ id, kind, pct: 0, speed: 6 + (hash(id) % 14), profile: S.profile });
+  S.downloads.push({ id, kind, pct: 0, speed: 6 + (hash(id) % 14), profile: p });
   if (!ticking) ticking = setInterval(tick, 260);
 }
 function tick() {
@@ -941,7 +955,7 @@ function tick() {
 }
 function finish(d) {
   const x = MOD[d.id];
-  if (d.kind === 'update' && !INST[d.id]) return;
+  if (!profile(d.profile) || (d.kind === 'update' && !INST[d.id])) return;
   if (d.kind === 'update') {
     setVer(d.id, d.ver || x.v, d.profile);
     if (!d.quiet) toast(`Updated ${x.name} to ${x.v}`, "What's new", () => { S.panel = { kind: 'mod', id: d.id, tab: 'new' }; });
@@ -951,12 +965,12 @@ function finish(d) {
     if (!d.quiet) toast(`Installed ${x.name} and turned it on in ${profile(d.profile).name}`, 'Undo', () => { delete INST[d.id]; (d.with || []).forEach(q => delete INST[q]); });
   }
 }
-function install(id, quiet) {
+function install(id, quiet, p = editId()) {
   const need = VAL.autoDeps ? MOD[id].deps.filter(d => !isInst(d)) : [];
-  need.forEach(d => { download(d, 'install'); S.downloads[S.downloads.length - 1].quiet = true; });
-  download(id, 'install'); const rec = S.downloads[S.downloads.length - 1]; rec.with = need; if (quiet) rec.quiet = true;
+  need.forEach(d => { download(d, 'install', p); S.downloads[S.downloads.length - 1].quiet = true; });
+  download(id, 'install', p); const rec = S.downloads[S.downloads.length - 1]; rec.with = need; if (quiet) rec.quiet = true;
   if (need.length && !quiet) toast(`${MOD[id].name} needs ${need.map(d => MOD[d].name).join(' and ')}. Installing both.`);
-  MOD[id].deps.filter(d => isInst(d) && !isOn(d)).forEach(d => { INST[d].on[S.profile] = true; });
+  MOD[id].deps.filter(d => isInst(d) && !isOn(d, p)).forEach(d => { INST[d].on[p] = true; });
 }
 function removeMods(ids) {
   const keep = ids.map(id => [id, INST[id]]);
@@ -966,9 +980,20 @@ function removeMods(ids) {
   const where = ids.length === 1 && VAL.showProfiles && PROFILES.length > 1 ? keep[0][1] && PROFILES.filter(p => keep[0][1].on[p.id]).map(p => p.name) : [];
   toast(ids.length === 1 ? `Uninstalled ${MOD[ids[0]].name}${where.length ? '. It was on in ' + where.join(' and ') : ''}` : `Uninstalled ${ids.length} mods${VAL.showProfiles && PROFILES.length > 1 ? ' from all profiles' : ''}`, 'Undo', () => keep.forEach(([id, st]) => INST[id] = st), 8000);
 }
-function setOn(ids, on) {
-  const p = S.profile, before = ids.map(id => [id, isOn(id)]);
+function setOn(ids, on, p = editId()) {
+  const before = ids.map(id => [id, isOn(id, p)]);
   ids.forEach(id => { INST[id].on[p] = on; });
+  if (p === editId() && before.some(([, was]) => was !== on)) {
+    clearTimeout(S.lib.switched?.timer);
+    S.lib.switched = null;
+    if (ids.length === 1) {
+      const timer = setTimeout(() => {
+        S.lib.switched = null;
+        $('.switch-tag')?.remove();
+      }, 2500);
+      S.lib.switched = { id: ids[0], p, on, timer };
+    }
+  }
   if (ids.length > 1) toast(`${on ? 'Turned on' : 'Turned off'} ${ids.length} mods`, 'Undo', () => before.forEach(([id, v]) => { if (INST[id]) INST[id].on[p] = v; }));
 }
 
@@ -979,7 +1004,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const multi = () => VAL.showProfiles && PROFILES.length > 1;
 
 function vSide() {
-  const upd = updates().length, p = profile();
+  const upd = updates().length, p = profile(S.profile);
   const nav = (page, ic, label, extra = '') => `<button class="nav ${S.page === page ? 'cur' : ''}" data-act="nav" data-page="${page}" title="${label}">${I(ic)}<span class="lbl-t">${label}</span>${extra}</button>`;
   let h = nav('browse', 'browse', 'Browse') + nav('library', 'library', 'Library', upd ? `<span class="count" title="${plural(upd, 'update', 'updates')}">${upd}</span>` : '');
   if (VAL.showServers) h += nav('servers', 'server', 'Servers');
@@ -987,7 +1012,8 @@ function vSide() {
     h += `<h3><span>Profiles</span><button class="iconbtn sm" data-act="newprofile" title="New profile">${I('plus')}</button></h3><div class="prof-list">`;
     PROFILES.forEach(q => {
       const tail = q.temp ? I('clock') : q.pack && q.pack.next ? '<span class="upd">update</span>' : onCount(q.id);
-      h += `<button class="nav prof ${q.id === S.profile ? 'act' : ''}" data-act="profile" data-id="${q.id}" data-ctx="profile" title="${esc(q.name)}${q.id === S.profile ? ' (in use)' : ''}. Right-click for more."><span class="dot"></span><span class="ini">${esc(q.name.slice(0, 1).toUpperCase())}</span><span class="lbl-t ell">${esc(q.name)}</span><span class="tail"><span class="cnt">${tail}</span><span class="iconbtn sm more" role="button" tabindex="0" data-act="profmore" data-id="${q.id}" title="Actions for ${esc(q.name)}">${I('more')}</span></span></button>`;
+      const selected = S.page === 'library' && q.id === editId(), active = q.id === S.profile;
+      h += `<button class="nav prof ${selected ? 'cur' : ''} ${active ? 'act' : ''}" aria-pressed="${selected}" aria-label="${esc(q.name)}${active ? ' (in use)' : ''}" data-act="profile" data-id="${q.id}" data-ctx="profile" title="${esc(q.name)}${active ? ' (in use)' : ''}. View Library. Right-click for more."><span class="dot">${active ? I('check') : ''}</span><span class="ini">${esc(q.name.slice(0, 1).toUpperCase())}</span><span class="lbl-t ell">${esc(q.name)}</span><span class="tail"><span class="cnt">${tail}</span><span class="iconbtn sm more" role="button" tabindex="0" data-act="profmore" data-id="${q.id}" title="Actions for ${esc(q.name)}">${I('more')}</span></span></button>`;
     });
     h += '</div>';
   }
@@ -998,10 +1024,10 @@ function vSide() {
     h += `<button class="dlrow" data-act="dlpop" title="Downloads"><span class="row">${I('download')}<span class="t">${left.length ? plural(left.length, 'download', 'downloads') : 'Downloads finished'}</span></span>${left.length ? `<span class="bar"><i data-dltotal style="width:${avg}%"></i></span>` : ''}</button>`;
   }
   h += `<div class="playbox">`;
-  if (VAL.showProfiles) h += `<button class="who" data-act="profmenu" title="Use another profile, or change this one"><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>`;
-  h += `<div class="sub">${p.temp ? 'Temporary, for a server. ' : ''}${onCount()} of ${installedIds().length} mods on</div>`;
+  if (VAL.showProfiles) h += `<button class="who" data-act="profmenu" title="Play uses ${esc(p.name)}. View profiles or change this one."><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>`;
+  h += `<div class="sub">${p.temp ? 'Temporary, for a server. ' : ''}${onCount(p.id)} of ${installedIds().length} mods on</div>`;
   h += S.running ? `<div class="running" title="Nuclear Option is running"><span>Game is running</span></div>`
-    : `<div class="go"><button class="btn primary" data-act="play" title="Start Nuclear Option (Ctrl Enter)">${I('play')}<span class="t">Play</span></button><button class="btn primary" data-act="playmenu" title="More ways to start">${I('chevd')}</button></div>`;
+    : `<div class="go"><button class="btn primary" data-act="play" title="Start Nuclear Option${multi() ? ' with ' + esc(p.name) : ''} (Ctrl Enter)">${I('play')}<span class="t">Play</span></button><button class="btn primary" data-act="playmenu" title="More ways to start">${I('chevd')}</button></div>`;
   h += `</div>` + nav('settings', 'gear', 'Settings');
   return h;
 }
@@ -1181,25 +1207,28 @@ function vGraph() {
 function vLibrary() {
   const c = libCounts(), ids = libList(), l = S.lib, p = profile(), ups = updates();
   const chip = (k, t, n) => `<button class="chip ${l.filter === k ? 'cur' : ''}" data-act="libfilter" data-v="${k}">${t}<span class="n">${n}</span></button>`;
-  let h = `<div class="ph"><h1>Library</h1>${VAL.showProfiles ? `<button class="btn ghost" data-act="profmenu2" title="Use another profile, or change this one">${esc(p.name)}${I('chevd')}</button>` : ''}<span class="grow"></span>
-    ${ups.length ? `<button class="btn upd" data-act="updateall" title="${multi() ? 'Updates the versions that ' + esc(p.name) + ' uses' : ''}">${I('up')}Update all (${ups.length})</button>` : installedIds().length ? `<button class="btn ghost" data-act="lookforupdates">${I('refresh')}Look for updates</button>` : ''}
-    <button class="btn" data-act="addfile">${I('plus')}Add from a file</button>
-    <button class="iconbtn" data-act="libmore" title="More">${I('more')}</button></div>`;
+  let h = `<div class="ph"><h1>Library</h1>${VAL.showProfiles ? `<button class="btn ghost" data-act="profmenu2" title="View a profile, or change ${esc(p.name)}"><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>` : ''}${!editingActive() ? `<button class="btn" data-act="useprofile" data-id="${p.id}">${I('check')}Use this profile</button>` : ''}<span class="grow"></span>
+    ${ups.length ? `<button class="btn upd" data-act="updateall" title="${multi() ? 'Updates the versions that ' + esc(p.name) + ' uses' : ''}">${I('up')}Update all (${ups.length})</button>` : editingActive() && installedIds().length ? `<button class="btn ghost" data-act="lookforupdates">${I('refresh')}Look for updates</button>` : ''}
+    <span class="row"><button class="btn" data-act="addfile">${I('plus')}Add from a file</button>
+    <button class="iconbtn" data-act="libmore" title="More">${I('more')}</button></span></div>`;
   if (!installedIds().length) return h + `<div class="empty">${I('library')}<h2>No mods yet</h2><p>Install a mod from Browse, or drop a mod file or a modpack on this window.</p><div class="row"><button class="btn strong" data-act="gobrowse">Browse the most downloaded mods</button><button class="btn" data-act="import">Import a modpack</button></div></div>`;
   const disk = storageData();
   h += `<button class="space-summary" id="library-space" data-act="storage"><b>Library storage</b><span class="space-bar" aria-hidden="true">${storageGroups(disk.mods, disk.total).tiles.map(m => `<i style="flex:${m.size};background:${m.tint}"></i>`).join('')}</span><span>${size(disk.total)} on disk</span>${I("chevr")}</button>`;
   h += `<div class="tools">${chip('all', 'All', c.all)}${chip('on', 'On', c.on)}${chip('off', 'Off', c.off)}${chip('upd', 'Updates', c.upd)}${chip('local', 'Local files', c.local)}${chip('prob', 'Problems', c.prob)}<span class="grow"></span>
     <div class="field" style="width:200px">${I('search')}<input id="lq" data-in="lib.q" placeholder="Filter by name" value="${esc(l.q)}"></div></div>`;
-  if (S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NOMAD turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
-  if (S.running) h += `<div class="note">${I('info')}<span>Nuclear Option is running. Changes apply the next time you start the game.</span></div>`;
+  if (editingActive() && S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NOMAD turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
+  if (S.running && editingActive()) h += `<div class="note">${I('info')}<span>Nuclear Option is running. Changes apply the next time you start the game.</span></div>`;
   if (p.pack && p.pack.next) h += `<div class="note">${I('box')}<span>${esc(p.name)} ${p.pack.next} by ${esc(p.pack.by)} is out. You have ${p.pack.v}.</span><button class="btn sm upd" data-act="packupdate">See what changes</button></div>`;
   if (p.temp) h += `<div class="note">${I('clock')}<span>Temporary profile for the server ${esc(p.name)}. NOMAD removes it ${VAL.tempKeep === 'After 7 days' ? 'after 7 days' : 'when the game closes'}.</span><button class="btn sm" data-act="keeptemp">Keep this profile</button></div>`;
   const sh = (k, t) => `<button class="${l.sort === k ? 'cur' : ''}" data-act="libsort" data-v="${k}">${t}${l.sort === k ? I(l.dir > 0 ? 'chevu' : 'chevd') : ''}</button>`;
   const allSel = ids.length && ids.every(id => l.sel.has(id));
   h += `<div class="scroll ${l.sel.size ? 'has-bulk' : ''}" data-scroll="lib"><div class="tbl" role="grid"><div class="tr head lib-cols">
-    <button class="ck ${allSel ? 'cur' : ''}" data-act="libselall" title="Select all">${I('check')}</button>${sh('on', 'On')}<span></span>${sh('name', 'Name')}<span title="Sort: mods with an update first">${sh('ver', 'Version')}</span><span class="c-src">${sh('source', 'Source')}</span><span class="c-size r">${sh('size', 'Size')}</span><span title="Release date of the version you have">${sh('upd', 'Released')}</span><span></span></div>`;
-  ids.forEach(id => {
+    <button class="ck ${allSel ? 'cur' : ''}" data-act="libselall" title="Select all">${I('check')}</button><span>On</span><span></span>${sh('name', 'Name')}<span title="Sort: mods with an update first">${sh('ver', 'Version')}</span><span class="c-src">${sh('source', 'Source')}</span><span class="c-size r">${sh('size', 'Size')}</span><span title="Release date of the version you have">${sh('upd', 'Released')}</span><span></span></div>`;
+  const firstOff = ids.findIndex(id => !isOn(id));
+  ids.forEach((id, i) => {
+    if (i === firstOff) h += `<div class="disabled-divider">Disabled (${ids.length - i})</div>`;
     const x = MOD[id], on = isOn(id), sel = l.sel.has(id), d = dlOf(id), v = verOf(id);
+    const changed = l.switched?.id === id && l.switched.p === p.id && l.switched.on === on;
     const badges = problems(id).map(pr => pr.kind ? `<button class="badge ${pr.kind}" data-act="problem" data-id="${id}" data-key="${pr.key}" title="${esc(pr.text)}. Click for ways to fix it.">${I('alert')}<span class="ell">${esc(pr.text)}</span></button>` : `<span class="badge" title="The author made this version for game ${x.game}. The current game version is ${GAME_VERSION}. It may still work.">${esc(pr.text)}</span>`).join('');
     const ver = d ? `<span class="dlpill" style="height:auto"><span class="bar"><i data-dlbar="${id}" style="width:${d.pct}%"></i></span><span data-dlpct="${id}">${d.pct}%</span></span>`
       : hasUpdate(id) ? `<button class="verup" data-act="update" data-id="${id}" title="Update to ${x.v}${multi() ? ' in ' + esc(p.name) : ''}">${v}${I('chevr')}${x.v}</button>`
@@ -1207,14 +1236,14 @@ function vLibrary() {
     h += `<div class="tr body lib-cols ${sel ? 'picked' : ''} ${l.focus === id ? 'foc' : ''} ${on ? '' : 'off'}" data-act="librow" data-id="${id}" role="row">
       <button class="ck ${sel ? 'cur' : ''}" data-act="libsel" data-id="${id}" aria-label="Select ${esc(x.name)}">${I('check')}</button>
       ${tog(on, 'toggle', `data-id="${id}"`, (on ? 'Turn off ' : 'Turn on ') + x.name)}${icon(x)}
-      <div class="nm"><b>${esc(x.name)}</b>${badges}</div><div class="narrow nw">${ver}</div><div class="c-src muted nw">${sourceOf(id)}</div><div class="c-size r muted narrow nw">${size(x.size)}</div><div class="muted narrow nw">${ago(updOf(id))}</div>
+      <div class="nm"><b>${esc(x.name)}</b>${changed ? `<span class="tag switch-tag">${on ? 'Enabled' : 'Disabled'}</span>` : ''}${badges}</div><div class="narrow nw">${ver}</div><div class="c-src muted nw">${sourceOf(id)}</div><div class="c-size r muted narrow nw">${size(x.size)}</div><div class="muted narrow nw">${ago(updOf(id))}</div>
       <button class="iconbtn sm" data-act="rowmenu" data-id="${id}" title="More">${I('more')}</button></div>`;
   });
   if (!ids.length) h += `<div class="empty"><h2>No mod in this view</h2><button class="btn" data-act="libclear">Show all mods</button></div>`;
   h += `</div><div class="footline"><span>Mod loader BepInEx 5.4.23.4</span><span>Game ${GAME_VERSION}</span></div></div>`;
   if (l.sel.size) {
     const s = [...l.sel];
-    h += `<div class="bulk"><b>${s.length} selected</b><button class="btn sm" data-act="bulk" data-v="on">Turn on</button><button class="btn sm" data-act="bulk" data-v="off">Turn off</button>${s.some(hasUpdate) ? `<button class="btn sm upd" data-act="bulk" data-v="update">Update</button>` : ''}<button class="btn sm danger" data-act="bulk" data-v="remove" title="${multi() ? 'Removes the mods from this computer, for all profiles' : 'Removes the mods from this computer'}">Uninstall</button><button class="iconbtn sm" data-act="bulk" data-v="clear" title="Clear the selection">${I('x')}</button></div>`;
+    h += `<div class="bulk"><b>${s.length} selected</b><button class="btn sm" data-act="bulk" data-v="on">Turn on</button><button class="btn sm" data-act="bulk" data-v="off">Turn off</button>${s.some(hasUpdate) ? `<button class="btn sm upd" data-act="bulk" data-v="update">Update</button>` : ''}${editingActive() ? `<button class="btn sm danger" data-act="bulk" data-v="remove" title="${multi() ? 'Removes the mods from this computer, for all profiles' : 'Removes the mods from this computer'}">Uninstall</button>` : ''}<button class="iconbtn sm" data-act="bulk" data-v="clear" title="Clear the selection">${I('x')}</button></div>`;
   }
   return h;
 }
@@ -1312,12 +1341,16 @@ function vSettings() {
 
 function vMain() { return { browse: vBrowse, library: vLibrary, servers: vServers, settings: vSettings }[S.page](); }
 
+function modFiles(x) {
+  return `<div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button>${editingActive() ? `<span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span>` : ''}</div>
+    ${editingActive() ? `<div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall${multi() ? ' (all profiles)' : ''}</button></div>` : ''}`;
+}
 function pMod() {
   const x = MOD[S.panel.id], st = INST[x.id], tab = x.local ? 'about' : (S.panel.tab || 'about'), inst = isInst(x.id), d = dlOf(x.id), v = inst ? verOf(x.id) : x.v, p = profile();
   const needN = x.deps.length;
   const main = d ? modAction(x) : !inst ? `<button class="btn strong lg" data-act="install" data-id="${x.id}" ${S.mock === 'offline' ? 'disabled' : ''}>Install<span style="font-weight:400;opacity:.75">${size(x.size)}</span></button>`
     : st.problem === 'missing' ? modAction(x) : hasUpdate(x.id) ? `<button class="btn upd lg" data-act="update" data-id="${x.id}">Update to ${x.v}</button>`
-    : x.local ? `<button class="btn line lg" data-act="noop">${I('file')}Replace the file</button>` : '';
+    : x.local && editingActive() ? `<button class="btn line lg" data-act="noop">${I('file')}Replace the file</button>` : '';
   let h = `<div class="pn-head"><div class="t">${icon(x, 'l')}<div class="grow"><h2>${esc(x.name)}</h2><div class="muted">${x.local ? 'Local file ' : ''}${esc(x.author)}</div></div><button class="iconbtn" data-act="closepanel" title="Close (Esc)">${I('x')}</button></div>
     <div class="row" style="flex-wrap:wrap">${main}${inst ? `<span class="row" style="gap:7px">${tog(isOn(x.id), 'toggle', `data-id="${x.id}"`, 'On in ' + p.name)}<span>${isOn(x.id) ? 'On' : 'Off'}${multi() ? ' in ' + esc(p.name) : ''}</span></span>` : ''}<span class="grow"></span>${inst ? `<button class="iconbtn" data-act="rowmenu" data-id="${x.id}" title="More">${I('more')}</button>` : ''}</div>
     ${problems(x.id).filter(pr => pr.kind).map(pr => `<button class="badge ${pr.kind}" style="height:26px;align-self:flex-start" data-act="problem" data-id="${x.id}" data-key="${pr.key}" title="Click for ways to fix it">${I('alert')}${esc(pr.text)}${I('chevd')}</button>`).join('')}`;
@@ -1325,8 +1358,7 @@ function pMod() {
     return h + `<div class="pn-meta"><div><span>Added</span>${ago(x.added)}</div><div><span>Size</span>${size(x.size)}</div><div><span>Version in the file</span>${esc(v)}</div></div></div>
       <div class="pn-body" data-scroll="pn-${x.id}"><p>${esc(x.desc)}</p>
       <div><h3>On this computer</h3>${multi() ? PROFILES.map(q => `<div class="kv"><span>${esc(q.name)}</span><span class="end">${tog(isOn(x.id, q.id), 'toggleIn', `data-id="${x.id}" data-p="${q.id}"`, 'On in ' + q.name)}</span></div>`).join('') : ''}
-        <div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button><span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span></div>
-        <div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall</button></div></div></div>`;
+        ${modFiles(x)}</div></div>`;
   }
   h += `<div class="pn-meta"><div><span>Downloads</span>${num(x.dl)}</div><div><span>Newest version</span>${x.v}, ${ago(x.upd)}</div><div><span>Size</span>${size(x.size)}</div>
       <div><span>${inst ? (multi() ? 'Version in ' + esc(p.name) : 'Your version') : 'First release'}</span>${inst ? v : ago(x.added)}</div><div><span>Made for game</span>${x.game === GAME_VERSION ? `<span style="display:inline">${x.game}</span>` : `<span style="display:inline;color:var(--warn)" title="The current game version is ${GAME_VERSION}.">${x.game}</span>`}</div><div><span>Kind</span>${x.type === 'addon' ? 'Add-on' : 'Mod'}${x.side === 'server' ? ', server only' : ''}</div></div></div>
@@ -1340,8 +1372,7 @@ function pMod() {
       h += `<div><h3>On this computer</h3>`;
       if (multi()) h += PROFILES.map(q => `<div class="kv"><span>${esc(q.name)}</span><span class="end">${isOn(x.id, q.id) ? `<span class="narrow">${verOf(x.id, q.id)}</span>` : ''}${tog(isOn(x.id, q.id), 'toggleIn', `data-id="${x.id}" data-p="${q.id}"`, 'On in ' + q.name)}</span></div>`).join('');
       h += `<div class="kv"><span>${multi() ? 'Version in ' + esc(p.name) : 'Version'}</span><span class="end">${packManaged(x.id) ? `${v}, set by the modpack` : `<select class="sel" data-ch="ver:${x.id}" style="height:24px" title="Go back to an older version, or forward again">${opts(notesFor(x.id).map(n => [n[0], n[0] + (n[0] === x.v ? ' (newest)' : '')]).concat(notesFor(x.id).some(n => n[0] === v) ? [] : [[v, v]]), v)}</select>`}</span></div>
-        <div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button><span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span></div>
-        <div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall${multi() ? ' (all profiles)' : ''}</button></div></div>`;
+        ${modFiles(x)}</div>`;
     }
   } else if (tab === 'new') {
     h += notesFor(x.id).map(([nv, when, lines]) => `<div class="ver"><div class="h"><b>${nv}</b><span class="faint">${when}</span>${inst && v === nv ? `<span class="badge ok">${multi() ? 'in ' + esc(p.name) : 'installed'}</span>` : ''}</div>${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<p class="faint">The author gave no notes for this version.</p>'}</div>`).join('') + `<p class="faint">The notes come from the mod's release page.</p>`;
@@ -1443,18 +1474,19 @@ function vNewProfile() {
   const o = S.overlay, op = (v, t, d) => `<button class="opt ${o.from === v ? 'cur' : ''}" data-act="oset" data-k="from" data-v="${v}"><span class="radio"></span><span><b>${t}</b>${d}</span></button>`;
   return dlgWrap(`<div class="dlg-h"><h2>New profile</h2></div><div class="dlg-b">
     ${o.from === 'pack' ? '' : `<label class="lbl">Name<div class="field"><input id="np-name" data-in="overlay.name" data-autofocus placeholder="For example: Squad night" value="${esc(o.name)}"></div></label>`}
-    ${op('off', 'Start with all mods off', 'Your installed mods are in the list. You turn on the ones you want.')}${op('copy', `Copy ${esc(profile().name)}`, 'The same mods are on. After that the two profiles change separately.')}${op('pack', 'Start from a modpack file', 'NOMAD shows what the pack contains before it installs anything.')}
+    ${op('off', 'Start with all mods off', 'Your installed mods are in the list. You turn on the ones you want.')}${op('copy', `Copy ${esc(profile(S.profile).name)}`, 'The same mods are on. After that the two profiles change separately.')}${op('pack', 'Start from a modpack file', 'NOMAD shows what the pack contains before it installs anything.')}
     ${o.from === 'pack' ? '<p>The profile gets the name of the pack. You can rename it later.</p>' : `<div class="row">${tog(o.own, 'oset', 'data-k="own" data-v="toggle"', 'Own mod settings')}<span>This profile keeps its own mod settings (the values you change with F1 in the game)</span></div>`}
     </div><div class="dlg-f"><button class="btn ghost" data-act="closeoverlay">Cancel</button><button class="btn strong" data-act="docreate"${o.from !== 'pack' && !o.name.trim() ? ' disabled' : ''}>${o.from === 'pack' ? 'Choose the modpack file' : 'Create profile'}</button></div>`);
 }
 function vShare() {
   const o = S.overlay, p = profile(o.pid), on = installedIds().filter(id => isOn(id, o.pid)), local = on.filter(id => INST[id].source === 'local');
+  const troubleCount = on.filter(id => problems(id, p.id).some(pr => pr.kind)).length;
   return dlgWrap(`<div class="dlg-h"><h2>Share ${esc(p.name)} as a modpack</h2></div><div class="dlg-b">
     <p>The file lists the ${on.length} mods that are on in this profile, with their versions. Other players import it and get the same set.</p>
     <div class="row"><label class="lbl grow">Pack name<div class="field"><input id="sh-name" data-in="overlay.name" value="${esc(o.name)}"></div></label><label class="lbl" style="width:110px">Version<div class="field"><input id="sh-v" data-in="overlay.v" value="${esc(o.v)}"></div></label></div>
     <label class="lbl">Made by (optional)<div class="field"><input id="sh-by" data-in="overlay.by" placeholder="Your name, as players see it" value="${esc(o.by || '')}"></div></label>
     ${local.length ? `<div class="note" style="margin:0">${I('file')}<span>${local.map(id => esc(MOD[id].name)).join(' and ')} ${local.length === 1 ? 'is a local file' : 'are local files'}. With this on, NOMAD puts ${local.length === 1 ? 'it' : 'them'} inside the pack file (${size(local.reduce((a, id) => a + MOD[id].size, 0))}). Players get a warning before they import it.</span><span class="row" style="margin-left:auto;gap:7px;white-space:nowrap">${tog(o.local, 'oset', 'data-k="local" data-v="toggle"', 'Include local files')}Include</span></div>` : ''}
-    ${on.some(hasProblem) ? `<div class="note warn" style="margin:0">${I('alert')}<span>${plural(on.filter(hasProblem).length, 'mod has', 'mods have')} a problem in this profile. Players who import the pack get the same problem.</span><button class="btn sm" data-act="shareprob">Show</button></div>` : ''}
+    ${troubleCount ? `<div class="note warn" style="margin:0">${I('alert')}<span>${plural(troubleCount, 'mod has', 'mods have')} a problem in this profile. Players who import the pack get the same problem.</span><button class="btn sm" data-act="shareprob">Show</button></div>` : ''}
     <div class="row">${tog(o.cfg, 'oset', 'data-k="cfg" data-v="toggle"', 'Include mod settings')}<span>Include my mod settings, so the pack arrives configured</span></div>
     <label class="lbl">Address for updates (optional)<div class="field"><input id="sh-url" data-in="overlay.url" placeholder="https://..." value="${esc(o.url || '')}"></div><span class="faint" style="font-size:12px">If you put the pack file online, enter its address. Players then get a notice when you save a newer version there. Without an address, players import each new file by hand.</span></label>
     </div><div class="dlg-f"><button class="btn ghost left" data-act="copied">Copy the mod list as text</button><button class="btn ghost" data-act="closeoverlay">Cancel</button><button class="btn strong" data-act="doshare"${o.name.trim() && o.v.trim() ? '' : ' disabled'}>Save the modpack file</button></div>`);
@@ -1514,22 +1546,22 @@ function palItems() {
   const open = id => () => { S.panel = { kind: 'mod', id, tab: 'about' }; if (S.page !== 'browse' && S.page !== 'library') S.page = isInst(id) ? 'library' : 'browse'; if (S.page === 'library' && !isInst(id)) S.page = 'browse'; };
   const go = (p, t, ic) => () => { S.page = p; S.panel = null; };
   const actions = [
-    ['Start the game', 'Ctrl Enter', () => ACT.play(), 'play'], ['Look for mod updates', '', () => ACT.lookforupdates(), 'refresh'],
+    ['Start the game', 'Ctrl Enter', () => ACT.play(), 'play'], editingActive() && ['Look for mod updates', '', () => ACT.lookforupdates(), 'refresh'],
     ['Add a mod from a file', '', () => ACT.addfile(), 'plus'], ['Import a modpack', '', () => ACT.import(), 'box'], ['Share this profile as a modpack', '', () => ACT.share(), 'share'],
-    ['Find the mod that breaks the game', '', () => ACT.trouble(), 'split'], ['New profile', '', () => ACT.newprofile(), 'plus'], ['Open the game folder', '', () => ACT.noop(), 'folder'],
-  ];
-  if (!VAL.showProfiles) actions.splice(actions.findIndex(a => a[0] === 'New profile'), 1);
+    editingActive() && ['Find the mod that breaks the game', '', () => ACT.trouble(), 'split'],
+    VAL.showProfiles && ['New profile', '', () => ACT.newprofile(), 'plus'], ['Open the game folder', '', () => ACT.noop(), 'folder'],
+  ].filter(Boolean);
   const pages = [['browse', 'Browse', 'browse'], ['library', 'Library', 'library'], ['servers', 'Servers', 'server'], ['settings', 'Settings', 'gear']].filter(p => p[0] !== 'servers' || VAL.showServers);
   if (!q) {
     actions.slice(0, 6).forEach(a => add('Actions', a[0], a[1], a[2], a[3]));
     pages.forEach(p => add('Go to', p[1], '', go(p[0]), p[2]));
-    if (VAL.showProfiles) PROFILES.filter(p => p.id !== S.profile).forEach(p => add('Profiles', 'Use ' + p.name, '', () => ACT.profile({ dataset: { id: p.id } })));
+    if (VAL.showProfiles) PROFILES.filter(p => p.id !== editId()).forEach(p => add('Profiles', 'View ' + p.name, '', () => ACT.profile({ dataset: { id: p.id } })));
     return out;
   }
   const rank = (list, text) => list.map(o => ({ o, f: fuzzy(q, text(o)) })).filter(r => r.f).sort((a, b) => b.f.score - a.f.score);
-  rank(installedIds().map(id => MOD[id]), o => o.name).slice(0, 4).forEach(({ o, f }) => add('Your mods', o.name, isOn(o.id) ? 'On' : 'Off', open(o.id), null, f.idx, () => { INST[o.id].on[S.profile] = !isOn(o.id); toast(`${o.name} is ${isOn(o.id) ? 'on' : 'off'}${multi() ? ' in ' + profile().name : ''}`); }, isOn(o.id) ? 'turn it off' : 'turn it on'));
+  rank(installedIds().map(id => MOD[id]), o => o.name).slice(0, 4).forEach(({ o, f }) => add('Your mods', o.name, isOn(o.id) ? 'On' : 'Off', open(o.id), null, f.idx, () => { setOn([o.id], !isOn(o.id)); toast(`${o.name} is ${isOn(o.id) ? 'on' : 'off'}${multi() ? ' in ' + profile().name : ''}`); }, isOn(o.id) ? 'turn it off' : 'turn it on'));
   rank(MODS.filter(o => !isInst(o.id) && !o.local), o => o.name).slice(0, 4).forEach(({ o, f }) => add('Mods in the registry', o.name, 'Not installed', open(o.id), null, f.idx, () => { install(o.id); }, 'install it'));
-  if (VAL.showProfiles) rank(PROFILES.filter(p => p.id !== S.profile), o => o.name).forEach(({ o, f }) => add('Profiles', o.name, 'Use this profile', () => ACT.profile({ dataset: { id: o.id } }), null, f.idx));
+  if (VAL.showProfiles) rank(PROFILES.filter(p => p.id !== editId()), o => o.name).forEach(({ o, f }) => add('Profiles', o.name, 'View profile', () => ACT.profile({ dataset: { id: o.id } }), null, f.idx));
   rank(actions, o => o[0]).slice(0, 4).forEach(({ o, f }) => add('Actions', o[0], o[1], o[2], o[3], f.idx));
   rank(pages, o => o[1]).forEach(({ o, f }) => add('Go to', o[1], '', go(o[0]), o[2], f.idx));
   if (VAL.showServers) rank(SERVERS, o => o.name).slice(0, 3).forEach(({ o, f }) => add('Servers', o.name, `${o.p} / ${o.max}`, () => { S.page = 'servers'; S.panel = { kind: 'server', id: o.id }; }, 'server', f.idx));
@@ -1577,22 +1609,54 @@ function openMenu(el, items) {
   const r = el.getBoundingClientRect(), n = $('#nn').getBoundingClientRect();
   S.menu = { items, left: Math.round(r.left - n.left), top: Math.round(r.bottom - n.top + 4), rightPx: Math.round(n.right - r.right), bottom: Math.round(n.bottom - r.top + 4), up: r.bottom - n.top > n.height - 40 - items.length * 30, right: r.left - n.left > n.width - 240 };
 }
-function profileItems(id) {
+function profileItems(id, shortcuts = true) {
   const p = profile(id), it = [];
-  if (id !== S.profile) it.push({ label: 'Use this profile', ic: 'check', fn: () => ACT.profile({ dataset: { id } }) });
-  it.push({ label: 'Rename', fn: () => { S.overlay = { kind: 'rename', id, name: p.name }; } }, { label: 'Make a copy', ic: 'copy', fn: () => { const c = { id: 'p' + Date.now(), name: uniqueName(p.name + ' copy') }; PROFILES.push(c); installedIds().forEach(m => { INST[m].on[c.id] = isOn(m, id); if (INST[m].ver && INST[m].ver[id]) setVer(m, INST[m].ver[id], c.id); }); S.set.ov[c.id] = Object.assign({}, S.set.ov[id]); S.profile = c.id; S.page = 'library'; toast(`Made ${c.name}`); } },
+  if (shortcuts && id !== S.profile) it.push({ label: 'Use this profile', ic: 'check', fn: () => useProfile(id) });
+  if (shortcuts && !S.running) it.push({ label: id === S.profile ? 'Play' : 'Play with this profile', ic: 'play', fn: () => {
+    if (id === S.profile || useProfile(id)) ACT.play();
+  } });
+  it.push({ label: 'Rename', fn: () => { S.overlay = { kind: 'rename', id, name: p.name }; } }, { label: 'Make a copy', ic: 'copy', fn: () => { const c = { id: 'p' + Date.now(), name: uniqueName(p.name + ' copy') }; if (!createProfile(c)) return; installedIds().forEach(m => { INST[m].on[c.id] = isOn(m, id); if (INST[m].ver && INST[m].ver[id]) setVer(m, INST[m].ver[id], c.id); }); S.set.ov[c.id] = Object.assign({}, S.set.ov[id]); toast(`Made ${c.name}`); } },
     { label: 'Share as a modpack', ic: 'share', fn: () => ACT.share(id) }, { label: 'Settings for this profile', ic: 'gear', fn: () => { S.page = 'settings'; S.panel = null; S.set.scope = 'profile'; S.set.pid = id; S.set.q = ''; } });
   if (p.pack && p.pack.next) it.push({ label: `See what changes in ${p.pack.next}`, ic: 'box', fn: () => ACT.packupdate(id) });
   if (p.pack && p.pack.followed) it.push({ label: 'Stop following this pack', fn: () => ACT.stopfollow({ dataset: { id } }) });
-  if (id !== 'default') it.push('-', { label: 'Delete this profile', ic: 'trash', dz: true, fn: () => { const i = PROFILES.indexOf(p), inUse = S.profile === id; PROFILES.splice(i, 1); if (inUse) S.profile = 'default'; toast(`Deleted the profile ${p.name}. Its mods stay installed.`, 'Undo', () => { PROFILES.splice(i, 0, p); if (inUse && !S.trouble) S.profile = id; }); } });
+  if (id !== 'default') it.push('-', { label: 'Delete this profile', ic: 'trash', dz: true, fn: () => { const i = PROFILES.indexOf(p), inUse = S.profile === id; PROFILES.splice(i, 1); if (id === S.lib.viewed) openProfile(S.profile); if (inUse) S.profile = 'default'; toast(`Deleted the profile ${p.name}. Its mods stay installed.`, 'Undo', () => { PROFILES.splice(i, 0, p); if (inUse && !S.trouble) S.profile = id; }); } });
   return it;
 }
 function modItems(id) {
-  const x = MOD[id], on = isOn(id), it = [{ label: 'Open details', hint: 'Enter', fn: () => { S.panel = { kind: 'mod', id, tab: 'about' }; } }, { label: on ? 'Turn off' : 'Turn on', hint: 'Space', fn: () => { INST[id].on[S.profile] = !on; } }];
+  const x = MOD[id], on = isOn(id), it = [{ label: 'Open details', hint: 'Enter', fn: () => { S.panel = { kind: 'mod', id, tab: 'about' }; } }, { label: on ? 'Turn off' : 'Turn on', hint: 'Space', fn: () => { setOn([id], !on); } }];
   if (hasUpdate(id)) it.push({ label: `Update to ${x.v}`, ic: 'up', fn: () => download(id, 'update') }, { label: "See what's new", fn: () => { S.panel = { kind: 'mod', id, tab: 'new' }; } });
-  if (x.local) it.push({ label: 'Replace the file', ic: 'file', fn: ACT.noop });
-  it.push('-', { label: 'Open the mod folder', ic: 'folder', fn: ACT.noop }, { label: 'Open its settings file', ic: 'file', fn: ACT.noop }, '-', { label: multi() ? 'Uninstall (all profiles)' : 'Uninstall', ic: 'trash', hint: 'Delete', dz: true, fn: () => removeMods([id]) });
+  if (x.local && editingActive()) it.push({ label: 'Replace the file', ic: 'file', fn: ACT.noop });
+  it.push('-', { label: 'Open the mod folder', ic: 'folder', fn: ACT.noop });
+  if (editingActive()) it.push({ label: 'Open its settings file', ic: 'file', fn: ACT.noop }, '-', { label: multi() ? 'Uninstall (all profiles)' : 'Uninstall', ic: 'trash', hint: 'Delete', dz: true, fn: () => removeMods([id]) });
   return it;
+}
+
+function createProfile(p) {
+  if (!useProfile(p.id)) return false;
+  PROFILES.push(p);
+  return true;
+}
+function useProfile(id) {
+  if (S.trouble) {
+    toast('Finish or stop the broken-mod test before you change the profile.', 'Show the test', () => { S.overlay = { kind: 'trouble' }; });
+    return false;
+  }
+  S.profile = id;
+  openProfile(id);
+  return true;
+}
+function openProfile(id) {
+  S.lib.viewed = id === S.profile ? null : id;
+  S.lib.sel.clear();
+  clearTimeout(S.lib.switched?.timer);
+  S.lib.anchor = S.lib.focus = S.lib.switched = null;
+  S.page = 'library';
+  S.panel = null;
+}
+function profileMenu(el, id) {
+  openMenu(el, [{ head: 'View profile' }, ...PROFILES.map(p => ({
+    label: p.name, ic: p.id === S.profile ? 'check' : 'minus', hint: onCount(p.id) + ' mods', fn: () => openProfile(p.id)
+  })), '-', { label: 'New profile', ic: 'plus', fn: ACT.newprofile }, '-', { head: 'Actions for ' + profile(id).name }, ...profileItems(id, false)]);
 }
 
 const ACT = {
@@ -1600,20 +1664,17 @@ const ACT = {
   nav(el) { S.page = el.dataset.page; S.panel = null; },
   gobrowse() { S.page = 'browse'; S.browse.sort = 'downloads'; },
   gosetting(el) { S.page = 'settings'; S.panel = null; S.set.scope = 'all'; S.set.q = ''; S.set.cat = el.dataset.cat; },
-  profile(el) {
-    if (S.trouble) { toast('Finish or stop the broken-mod test before you change the profile.', 'Show the test', () => { S.overlay = { kind: 'trouble' }; }); return; }
-    S.profile = el.dataset.id; S.page = 'library'; S.lib.sel.clear(); S.panel = null;
-  },
+  profile(el) { openProfile(el.dataset.id); },
+  useprofile(el) { useProfile(el.dataset.id); },
   repair(el) { const id = el.dataset.id; INST[id].problem = null; toast(`Downloaded ${MOD[id].name} again`); },
   okeep(el) { S.overlay.keep[el.dataset.id] = el.dataset.v; },
-  shareprob() { S.overlay = null; S.page = 'library'; S.lib.filter = 'prob'; },
+  shareprob() { openProfile(S.overlay.pid || editId()); S.overlay = null; S.lib.filter = 'prob'; },
   newprofile() { S.overlay = { kind: 'newprofile', name: '', from: { 'With all mods off': 'off' }[VAL.newFrom] || 'copy', own: VAL.ownSettings }; },
-  // The Play box and the Library header show the same profile menu: switch, New profile, and the actions for the profile in use.
-  profmenu(el) { openMenu(el, [{ head: 'Use profile' }, ...PROFILES.map(p => ({ label: p.name, ic: p.id === S.profile ? 'check' : 'minus', hint: onCount(p.id) + ' mods', fn: () => ACT.profile({ dataset: { id: p.id } }) })), '-', { label: 'New profile', ic: 'plus', fn: ACT.newprofile }, '-', ...profileItems(S.profile)]); },
-  profmenu2(el) { ACT.profmenu(el); },
+  profmenu(el) { profileMenu(el, S.profile); },
+  profmenu2(el) { profileMenu(el, editId()); },
   lookforupdates() { const n = updates().length, packs = PROFILES.filter(q => q.pack && q.pack.next); toast((n ? plural(n, 'mod has an update', 'mods have an update') : 'All mods are up to date') + (packs.length === 1 ? `. ${packs[0].name} has a modpack update` : packs.length ? `. ${packs.length} profiles have a modpack update` : ''), n ? 'Show' : null, n ? () => { S.page = 'library'; S.lib.filter = 'upd'; } : null); },
   profmore(el) { openMenu(el, profileItems(el.dataset.id)); },
-  play() { if (S.running) return; S.running = true; toast(`Starting Nuclear Option with ${onCount()} mods`, null, null, 4000); },
+  play() { if (S.running) return; S.running = true; toast(`Starting Nuclear Option with ${onCount(S.profile)} mods${multi() ? ' in ' + profile(S.profile).name : ''}`, null, null, 4000); },
   playmenu(el) { openMenu(el, [{ label: 'Play without mods', ic: 'play', fn: () => { S.running = true; toast('Starting Nuclear Option without mods. Your profile stays as it is.', null, null, 4000); } }, '-', { label: 'Open the game folder', ic: 'folder', fn: ACT.noop }, { label: 'Open the mod log', ic: 'file', fn: ACT.noop }]); },
   storage() { S.overlay = { kind: 'storage' }; },
   smaller(el) {
@@ -1638,9 +1699,9 @@ const ACT = {
   install(el) { install(el.dataset.id); },
   update(el) { download(el.dataset.id, 'update'); },
   updateall() { updates().forEach(id => download(id, 'update')); },
-  turnon(el) { INST[el.dataset.id].on[S.profile] = true; },
-  toggle(el) { const id = el.dataset.id; INST[id].on[S.profile] = !isOn(id); S.lib.focus = id; },
-  toggleIn(el) { const id = el.dataset.id, p = el.dataset.p; INST[id].on[p] = !isOn(id, p); },
+  turnon(el) { setOn([el.dataset.id], true); },
+  toggle(el) { const id = el.dataset.id; setOn([id], !isOn(id)); S.lib.focus = id; },
+  toggleIn(el) { const id = el.dataset.id, p = el.dataset.p; setOn([id], !isOn(id, p), p); },
   remove(el) { removeMods([el.dataset.id]); },
   tag(el) { const t = el.dataset.tag, b = S.browse; b.hideTags = b.hideTags.filter(x => x !== t); if (!b.tags.includes(t)) b.tags.push(t); S.page = 'browse'; },
   btag(el) { const t = el.dataset.tag, a = S.browse.tags, i = a.indexOf(t); i >= 0 ? a.splice(i, 1) : a.push(t); },
@@ -1680,17 +1741,18 @@ const ACT = {
   rowmenu(el) { openMenu(el, modItems(el.dataset.id)); },
   problem(el) {
     const id = el.dataset.id, x = MOD[id], pr = problems(id).find(p => p.key === el.dataset.key), it = [{ head: pr.text }];
-    if (pr.key === 'dep') it.push(isInst(pr.dep) ? { label: `Turn on ${MOD[pr.dep].name}`, fn: () => { INST[pr.dep].on[S.profile] = true; } } : { label: `Install ${MOD[pr.dep].name}`, ic: 'download', fn: () => install(pr.dep) }, { label: `Turn off ${x.name}`, fn: () => { INST[id].on[S.profile] = false; } });
-    if (pr.key === 'conflict') it.push({ label: `Turn off ${MOD[pr.other].name}`, fn: () => { INST[pr.other].on[S.profile] = false; } }, { label: `Turn off ${x.name}`, fn: () => { INST[id].on[S.profile] = false; } }, { label: 'See why they conflict', fn: () => { S.panel = { kind: 'mod', id, tab: 'needs' }; } });
-    if (pr.key === 'missing') it.push({ label: 'Download it again', ic: 'download', fn: () => { INST[id].problem = null; toast(`Repaired ${x.name}`); } }, { label: 'Remove it from the list', ic: 'trash', dz: true, fn: () => removeMods([id]) });
+    if (pr.key === 'dep') it.push(isInst(pr.dep) ? { label: `Turn on ${MOD[pr.dep].name}`, fn: () => { setOn([pr.dep], true); } } : { label: `Install ${MOD[pr.dep].name}`, ic: 'download', fn: () => install(pr.dep) }, { label: `Turn off ${x.name}`, fn: () => { setOn([id], false); } });
+    if (pr.key === 'conflict') it.push({ label: `Turn off ${MOD[pr.other].name}`, fn: () => { setOn([pr.other], false); } }, { label: `Turn off ${x.name}`, fn: () => { setOn([id], false); } }, { label: 'See why they conflict', fn: () => { S.panel = { kind: 'mod', id, tab: 'needs' }; } });
+    if (pr.key === 'missing') it.push({ label: 'Download it again', ic: 'download', fn: () => { INST[id].problem = null; toast(`Repaired ${x.name}`); } });
+    if (pr.key === 'missing' && editingActive()) it.push({ label: 'Remove it from the list', ic: 'trash', dz: true, fn: () => removeMods([id]) });
     openMenu(el, it);
   },
   addfile() { toast('A file window opens here. You can also drop a file on NOMAD.', 'Show the drop', () => { S.overlay = { kind: 'drop' }; }); },
-  libmore(el) { openMenu(el, [{ label: 'Import a modpack', ic: 'box', fn: ACT.import }, { label: 'Share this profile as a modpack', ic: 'share', fn: ACT.share }, '-', { label: 'Look for updates', ic: 'refresh', fn: ACT.lookforupdates }, { label: 'Find the mod that breaks the game', ic: 'split', fn: ACT.trouble }, '-', { label: 'Open the mods folder', ic: 'folder', fn: ACT.noop }]); },
+  libmore(el) { openMenu(el, [{ label: 'Import a modpack', ic: 'box', fn: ACT.import }, { label: 'Share this profile as a modpack', ic: 'share', fn: ACT.share }, ...(editingActive() ? ['-', { label: 'Look for updates', ic: 'refresh', fn: ACT.lookforupdates }, { label: 'Find the mod that breaks the game', ic: 'split', fn: ACT.trouble }] : []), '-', { label: 'Open the mods folder', ic: 'folder', fn: ACT.noop }]); },
   import() { S.overlay = { kind: 'import', mode: VAL.showProfiles ? 'new' : 'add', keep: {}, local: false }; },
   // A profile shared before starts with what the player entered then.
-  share(pid) { pid = typeof pid === 'string' ? pid : S.profile; const q = profile(pid), l = q.lastShare || {}; S.overlay = { kind: 'share', pid, name: l.name || q.name, v: l.v || '1.0', by: l.by || '', cfg: false, local: false, url: l.url || '' }; },
-  packupdate(pid) { S.overlay = { kind: 'packupdate', pid: typeof pid === 'string' ? pid : S.profile }; },
+  share(pid) { pid = typeof pid === 'string' ? pid : editId(); const q = profile(pid), l = q.lastShare || {}; S.overlay = { kind: 'share', pid, name: l.name || q.name, v: l.v || '1.0', by: l.by || '', cfg: false, local: false, url: l.url || '' }; },
+  packupdate(pid) { S.overlay = { kind: 'packupdate', pid: typeof pid === 'string' ? pid : editId() }; },
   keeptemp() { profile().temp = false; toast(`${profile().name} is now a normal profile`); },
   trouble() { S.overlay = { kind: 'trouble' }; },
   srvchip(el) { const c = S.srv.chips, v = el.dataset.v; c.has(v) ? c.delete(v) : c.add(v); },
@@ -1752,23 +1814,24 @@ const ACT = {
   oset(el) { const { k, v } = el.dataset; S.overlay[k] = v === 'toggle' ? !S.overlay[k] : v; },
   doimport() {
     const P = PACK_IMPORT, o = S.overlay, rows = importRows(o), last = () => S.downloads[S.downloads.length - 1];
-    if (o.mode === 'new') { const p = { id: 'p' + Date.now(), name: uniqueName(P.name), pack: { by: P.by, v: P.v, mods: rows.map(r => r.id) } }; PROFILES.push(p); S.profile = p.id; }
+    if (o.mode === 'new') { const p = { id: 'p' + Date.now(), name: uniqueName(P.name), pack: { by: P.by, v: P.v, mods: rows.map(r => r.id) } }; if (!createProfile(p)) return; }
+    else openProfile(editId());
     let n = 0;
     rows.forEach(r => {
-      if (r.kind === 'add') { install(r.id, true); n++; return; }
-      INST[r.id].on[S.profile] = true;
+      if (r.kind === 'add' && !isInst(r.id)) { install(r.id, true); n++; return; }
+      INST[r.id].on[editId()] = true;
       if (r.kind === 'up' || r.kind === 'other' || (r.kind === 'conflict' && o.keep[r.id] === 'pack')) { download(r.id, 'update'); last().quiet = true; last().ver = r.pv; n++; }
     });
-    S.overlay = null; S.page = 'library'; S.panel = null; S.toasts = []; S.lib.filter = 'all';
+    S.overlay = null; S.toasts = []; S.lib.filter = 'all';
     toast(`Importing ${P.name}: ${plural(n, 'download', 'downloads')}`);
   },
-  stopfollow(el) { const p = profile(el.dataset.id || (S.overlay && S.overlay.pid) || S.profile); Object.assign(p.pack, { next: null, mods: [], followed: false }); S.overlay = null; toast('Stopped following this pack. You can now update and change its mods yourself.'); },
+  stopfollow(el) { const p = profile(el.dataset.id || (S.overlay && S.overlay.pid) || editId()); Object.assign(p.pack, { next: null, mods: [], followed: false }); S.overlay = null; toast('Stopped following this pack. You can now update and change its mods yourself.'); },
   dopackupdate() {
     const p = profile(S.overlay.pid);
     PACK_UPDATE.items.forEach(([k, id, a, b]) => {
-      if (k === 'add') { if (isInst(id)) INST[id].on[p.id] = true; else { install(id, true); S.downloads[S.downloads.length - 1].profile = p.id; } if (!p.pack.mods.includes(id)) p.pack.mods.push(id); }
+      if (k === 'add') { if (isInst(id)) INST[id].on[p.id] = true; else install(id, true, p.id); if (!p.pack.mods.includes(id)) p.pack.mods.push(id); }
       if (k === 'rem') { INST[id].on[p.id] = false; p.pack.mods = p.pack.mods.filter(q => q !== id); }
-      if (k === 'chg') { download(id, 'update'); const d = S.downloads[S.downloads.length - 1]; d.quiet = true; d.ver = b; d.profile = p.id; }
+      if (k === 'chg') { download(id, 'update', p.id); const d = S.downloads[S.downloads.length - 1]; d.quiet = true; d.ver = b; }
     });
     p.pack.v = p.pack.next; p.pack.next = null; S.overlay = null; S.toasts = []; toast(`${p.name} is now ${p.pack.v}`);
   },
@@ -1776,10 +1839,11 @@ const ACT = {
     const o = S.overlay;
     if (o.from === 'pack') { ACT.import(); return; }
     if (!o.name.trim()) return;
-    const from = S.profile, p = { id: 'p' + Date.now(), name: uniqueName(o.name) }; PROFILES.push(p);
-    installedIds().forEach(id => { INST[id].on[p.id] = o.from === 'copy' ? isOn(id) : false; if (o.from === 'copy' && INST[id].ver && INST[id].ver[from]) setVer(id, INST[id].ver[from], p.id); });
+    const from = S.profile, p = { id: 'p' + Date.now(), name: uniqueName(o.name) };
+    if (!createProfile(p)) return;
+    installedIds().forEach(id => { INST[id].on[p.id] = o.from === 'copy' ? isOn(id, from) : false; if (o.from === 'copy' && INST[id].ver && INST[id].ver[from]) setVer(id, INST[id].ver[from], p.id); });
     S.set.ov[p.id] = Object.assign(o.from === 'copy' ? Object.assign({}, S.set.ov[from]) : {}, { ownSettingsP: o.own });
-    S.profile = p.id; S.page = 'library'; S.panel = null; S.overlay = null; S.lib.filter = 'all';
+    S.overlay = null; S.lib.filter = 'all';
     toast(`Made the profile ${p.name}`);
   },
   doshare() { const o = S.overlay; if (!o.name.trim() || !o.v.trim()) return; profile(o.pid).lastShare = { name: o.name, v: o.v, by: o.by, url: o.url }; S.overlay = null; toast(`Saved ${o.name.replace(/\s+/g, '-')}-${o.v}.nommpack`, 'Show the file', () => { }); },
@@ -1828,8 +1892,8 @@ const ACT = {
     if (S.running) return;
     const r = endSession(false);
     if (!r) return;
-    if (r.removed) toast(`The game closed. Removed the temporary profile for ${r.p.name}. You are back in ${profile().name}.`, 'Keep it', () => { r.p.temp = false; PROFILES.push(r.p); });
-    else toast(`The game closed. You are back in ${profile().name}.`);
+    if (r.removed) toast(`The game closed. Removed the temporary profile for ${r.p.name}. You are back in ${profile(S.profile).name}.`, 'Keep it', () => { r.p.temp = false; PROFILES.push(r.p); });
+    else toast(`The game closed. You are back in ${profile(S.profile).name}.`);
   },
 };
 // A server join that made or used a profile ends here: on game exit, or when the join is cancelled.
@@ -1842,6 +1906,7 @@ function endSession(cancelled) {
   const back = PROFILES.some(q => q.id === j.from) ? j.from : 'default';
   const removed = !!p.temp && (cancelled || VAL.tempKeep === 'When the game closes');
   if (removed) PROFILES.splice(PROFILES.indexOf(p), 1);
+  if (removed && S.lib.viewed === j.profile) S.lib.viewed = null;
   if (S.profile === j.profile) S.profile = back;
   return { p, removed };
 }
@@ -1862,7 +1927,7 @@ function setSetting(key, val) {
   if (S.set.scope === 'profile' && def.ov) return;
   if (key === 'joinMods') S.srv.mode = null;
   VAL[key] = val;
-  if (key === 'showProfiles' && !val) { S.profile = 'default'; S.set.scope = 'all'; S.trouble = null; }
+  if (key === 'showProfiles' && !val) { S.profile = 'default'; S.lib.viewed = null; S.lib.sel.clear(); S.lib.focus = S.lib.anchor = null; S.set.scope = 'all'; S.trouble = null; }
   if (key === 'theme') S.theme = val === 'Light' ? 'light' : 'dark';
   if (key === 'view') S.browse.view = val === 'List' ? 'list' : 'grid';
   if (key === 'showServers' && !val && S.page === 'servers') S.page = 'library';
@@ -1947,9 +2012,9 @@ document.addEventListener('keydown', e => {
       if (e.shiftKey) { if (i >= 0) l.sel.add(ids[i]); l.sel.add(ids[j]); }
       l.focus = ids[j]; S._kbd = true; if (S.panel && S.panel.kind === 'mod') S.panel = { kind: 'mod', id: ids[j], tab: S.panel.tab };
     }
-    else if (k === ' ' && (l.focus || l.sel.size)) { const t = l.sel.size ? [...l.sel] : [l.focus]; const on = !t.every(id => isOn(id)); t.length > 1 ? setOn(t, on) : INST[t[0]].on[S.profile] = on; }
+    else if (k === ' ' && (l.focus || l.sel.size)) { const t = l.sel.size ? [...l.sel] : [l.focus]; const on = !t.every(id => isOn(id)); setOn(t, on); }
     else if (k === 'Enter' && l.focus) S.panel = { kind: 'mod', id: l.focus, tab: 'about' };
-    else if (k === 'Delete' && (l.focus || l.sel.size)) { const t = l.sel.size ? [...l.sel] : [l.focus]; const j = ids[Math.min(ids.length - 1, i + 1)]; removeMods(t); l.focus = t.includes(j) ? null : j; }
+    else if (k === 'Delete' && editingActive() && (l.focus || l.sel.size)) { const t = l.sel.size ? [...l.sel] : [l.focus]; const j = ids[Math.min(ids.length - 1, i + 1)]; removeMods(t); l.focus = t.includes(j) ? null : j; }
     else if (ctrl && k.toLowerCase() === 'a') ids.forEach(id => l.sel.add(id));
     else hit = false;
   }
@@ -1970,6 +2035,7 @@ window.addEventListener('error', e => { const d = document.createElement('div');
   if (g('mock')) S.mock = g('mock');
   if (g('prof')) S.profile = g('prof');
   if (g('page')) S.page = g('page');
+  if (g('viewed') && profile(g('viewed'))) openProfile(g('viewed'));
   if (g('q')) S.browse.q = g('q');
   if (g('view')) S.browse.view = g('view');
   if (g('tags')) S.browse.tags = g('tags').split(',');

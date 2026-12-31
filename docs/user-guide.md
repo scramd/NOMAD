@@ -49,7 +49,7 @@ Drag the inner edge of the sidebar, filters, mod panel or Settings list to resiz
 2. Search by name, author, tag or description. Search ranks matches instead of using the selected sort. Clear the search and filters and use the default sort to see featured rows.
 3. Filter by installation status, kind, tags or game version. Choose **Any** or **All** for tags. To exclude a tag, point to it and choose **Hide**, or focus it and press minus. Hidden tags always win. Remove a tag under **Hide mods with** to see those mods again.
 4. Open a mod to read its instructions and check **Needs**. Mods can run code on your computer. Install only from sources you trust.
-5. Choose **Install** to add it to the Library and turn it on in the current profile. If it is already installed, choose **Turn on**. **On** means the mod is enabled in this profile.
+5. Choose **Install** to add it to the Library and turn it on in the active profile. If it is already installed, choose **Turn on**. Browse uses the profile in the Play box, even if you were viewing another profile in the Library.
 
 An add-on needs its main mod. By default, NOMAD turns on requirements during installation, installs missing mods, upgrades versions that are too old and repairs missing registry files. To manage requirements yourself, turn off **Settings > Mods and updates > Install mods that a mod needs**. If a required download fails, the requested mod stays uninstalled or on its previous version. [Fix the failed requirement](troubleshooting.md#a-required-mod-failed) before retrying.
 
@@ -59,7 +59,8 @@ An add-on needs its main mod. By default, NOMAD turns on requirements during ins
 
 **Library** lists the mods NOMAD manages across profiles. Switch a mod off to stop using it in **this profile**. **Uninstall** removes it from **all profiles** and the Library. It also removes the managed files from the game when NOMAD applies the change. Stored copies stay on disk. [Clear unused downloads](#move-or-clear-stored-files) to reclaim space.
 
-- Use **All**, **On**, **Off**, **Updates**, **Local files** or **Problems** and **Filter by name** to narrow the list. Click a column heading to sort.
+- By default, mods that are on come first. Mods that are off appear under **Disabled** at the bottom. When you flip a switch, a brief **Enabled** or **Disabled** label helps you find the mod in its new position.
+- Use **All**, **On**, **Off**, **Updates**, **Local files** or **Problems** and **Filter by name** to narrow the list. Click a column heading to sort within each section.
 - Choose **No groups**, **By game version**, **By category** or **By author**. Category uses the first tag, with local files in their own group. Author uses the first author. Click a heading to collapse or expand the group.
 - Check rows or Ctrl-click to select several mods. Shift-click selects a range. Ctrl A selects visible rows. Collapsing a group removes its hidden rows from the selection. Use the selection bar to turn mods on or off, update or uninstall them.
 - Click a problem badge for fixes. **Needs** means a required mod is missing or off. **Conflicts with** means you should use one of the two mods at a time. **Made for** flags a different game version, not a confirmed failure. For **File missing**, [restore the right kind of file](troubleshooting.md#i-cannot-install-a-mod).
@@ -79,7 +80,7 @@ Click a mod in Browse or Library. Press Esc to return to the list.
 
 Choose **Library > … > Look for updates** to check the registry and followed modpacks. NOMAD normally checks the registry at startup. Change the schedule or enable automatic mod updates in **Settings > Mods and updates**.
 
-**Update all** updates eligible registry mods in the current profile, including mods that are off. It skips local files, versions you keep and versions controlled by a pack. Each requested update can succeed or fail separately. An update does not turn an already installed requirement back on if you turned it off. Check **Needs** before playing.
+**Update all** updates eligible registry mods in the profile you are viewing, including mods that are off. It skips local files, versions you keep and versions controlled by a pack. Each requested update can succeed or fail separately. An update does not turn an already installed requirement back on if you turned it off. Check **Needs** before playing.
 
 ### Keep a version or roll back
 
@@ -95,7 +96,10 @@ Local files and mods marked **set by the modpack** have no pin switch. [Replace 
 
 A profile remembers which mods are on and which versions to use. The Library stores a version once, even if several profiles use it. The Play box shows the active profile.
 
-- Choose **+** beside **Profiles** to start with all mods off, copy the current setup or import a pack. Select a profile in the sidebar to apply it.
+- Select a profile in the sidebar or the Library header to view it. The highlight shows which profile you are viewing. The checkmark shows which profile is active.
+- You can change switches and versions in an inactive profile without changing the game folder. Select **Use this profile** to apply it. **Play** uses the active profile, not necessarily the one you are viewing.
+- To uninstall a mod, replace a local file or run the broken-mod test, open the active profile in the Library. Uninstalling or replacing a mod affects all profiles.
+- Choose **+** beside **Profiles** to start with all mods off, copy the current setup or import a pack.
 - Right-click a profile and choose **Make a copy** to activate an independent copy with the same switches, versions, pins and NOMAD setting overrides. The copy does not follow the original modpack. It still shares the Library.
 - Double-click a name to rename it. Drag profiles to reorder them. You cannot delete the original Default profile, even after renaming or moving it.
 - To use separate in-game settings, right-click the profile, choose **Settings for this profile** and enable **This profile keeps its own mod settings**. Otherwise profiles normally share `BepInEx/config`. **New profiles keep their own mod settings** sets the default for new profiles.
@@ -134,13 +138,13 @@ Clearing the address stops checks, but the pack can still control versions. Choo
 
 ## Add a mod from a file
 
-Choose **Library > Add from a file** or drag a trusted `.dll`, `.zip` or `.7z` onto NOMAD. A new mod turns on in the current profile. If the file's checksum matches a registry version, NOMAD can offer updates. Otherwise it is a local file. Keep the original.
+Choose **Library > Add from a file** or drag a trusted `.dll`, `.zip` or `.7z` onto NOMAD. In the Library, a new mod turns on in the profile you are viewing. Dropping a file on any other page turns it on in the active profile. If the file's checksum matches a registry version, NOMAD can offer updates. Otherwise it is a local file. Keep the original.
 
 **Replace the file** changes **every profile**, even a copy you made for testing. Each profile keeps its on/off switch. Right-click the local mod and choose **Replace the file**. To revert, use **Undo** within eight seconds.
 
 ## Play
 
-Select your profile and click **Play** or press **Ctrl Enter**. NOMAD applies the profile and asks Steam to start Nuclear Option. Sign in to Steam as usual. NOMAD does not sign in or run a Steam helper.
+Check the profile in the Play box. Click **Play** or press **Ctrl Enter** to start Nuclear Option with that profile. To start with a different profile, right-click its name and choose **Play with this profile**. NOMAD applies the profile and asks Steam to start Nuclear Option. Sign in to Steam as usual. NOMAD does not sign in or run a Steam helper.
 
 - On Windows, no special Steam launch option is needed. On Linux, use the [native or Proton launch option](linux.md#steam-launch-options) in Steam, not in NOMAD.
 - Use **Settings > Game > Start options** for extra game arguments. **When the game starts** controls whether NOMAD stays open, minimises or closes.

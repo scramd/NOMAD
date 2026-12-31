@@ -35,21 +35,75 @@
     if (bad.length) throw new Error(bad.map(([n, k, want]) => `${n}/${k}: ${initials(n, k)} not ${want}`).join(', '));
     VAL.tileSkipNuclear = true; S.page = 'library'; render(); VAL.tileSkipNuclear = false; render();
   });
+  step('view and edit an inactive Library, but Browse and Play use Default', () => {
+    $('.prof[data-id="hardcore"]').click();
+    const viewed = $('.prof.cur').dataset.id === 'hardcore' && $('.prof.act .dot svg') &&
+      $('.prof.act').dataset.id === 'default' && $('.playbox .who').textContent === 'Default';
+    const toggle = () => $('.tr [data-act="toggle"][data-id="minimap"]').click();
+    const scroll = $('[data-scroll="lib"]'); scroll.scrollTop = 90;
+    toggle();
+    const off = !isOn('minimap') && isOn('minimap', 'default') && $('.switch-tag').textContent === 'Disabled' &&
+      $('[data-scroll="lib"]').scrollTop === 90 && $('.switch-tag').closest('.tr').classList.contains('off');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    const guarded = isInst('minimap') && !modItems('minimap').some(it => it.dz);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    const on = isOn('minimap') && $('.switch-tag').textContent === 'Enabled' && document.querySelectorAll('.switch-tag').length === 1;
+    $('[data-act="play"]').click();
+    const played = S.running && S.profile === 'default' && S.toasts.at(-1).text.includes(onCount('default') + ' mods in Default');
+    ACT.running(); $('[data-page="browse"]').click();
+    const browse = editId() === 'default' && !$('.prof.cur');
+    $('[data-page="library"]').click();
+    return !!(viewed && off && guarded && on && played && browse && editId() === 'hardcore');
+  });
+  step('Library selector views, Use activates, Play with this profile activates and starts', () => {
+    $('[data-act="profmenu2"]').click();
+    const menuChoice = S.menu.items.findIndex(it => it.label === 'Friday squad');
+    $('.menu button[data-i="' + menuChoice + '"]').click();
+    const viewed = editId() === 'friday' && S.profile === 'default' && !S.lib.focus && !$('.switch-tag');
+    $('[data-act="useprofile"]').click();
+    const active = S.profile === 'friday' && !S.running && !$('.ph [data-act="useprofile"]');
+    profileItems('default').find(it => it.label === 'Play with this profile').fn();
+    const played = S.running && S.profile === 'default' && editId() === 'default';
+    ACT.running(); return viewed && active && played;
+  });
+  step('one Disabled divider counts visible rows; filters and sort apply within sections', () => {
+    ACT.libsort(el({ v: 'size' })); render();
+    const ids = libList(), first = ids.findIndex(id => !isOn(id));
+    const sorted = ids.every((id, i) => !i || i === first || MOD[ids[i - 1]].size <= MOD[id].size);
+    const mixed = first === onCount() && $('.disabled-divider').nextElementSibling.dataset.id === ids[first] &&
+      document.querySelectorAll('.disabled-divider').length === 1;
+    ACT.libfilter(el({ v: 'off' })); setPath('lib.q', 'Fuel Planner'); render();
+    const filtered = $('.disabled-divider').textContent === 'Disabled (1)' && libList()[0] === 'fuel-planner';
+    ACT.libclear(); ACT.libfilter(el({ v: 'on' })); render();
+    const enabled = !$('.disabled-divider') && libList().length === onCount();
+    ACT.libclear(); ACT.libsort(el({ v: 'name' }));
+    return mixed && sorted && filtered && enabled;
+  });
+  step('a version update finishes in the viewed profile after leaving its Library', () => {
+    const current = verOf('minimap', 'default');
+    ACT.profile(el('hardcore')); ACT.update(el('minimap')); ACT.profile(el('default')); drain();
+    return S.profile === 'default' && verOf('minimap') === current && verOf('minimap', 'hardcore') === MOD.minimap.v;
+  });
   step('install with dependency, then undo removes both', () => { ACT.install(el('carrier-ops')); drain(); return isOn('carrier-ops'); });
-  step('install keeps its profile when the user switches', () => { ACT.install(el('wingman')); ACT.profile(el('hardcore')); drain(); const r = isOn('wingman', 'default') && !isOn('wingman', 'hardcore'); ACT.profile(el('default')); return r; });
+  step('install keeps its profile when the user switches', () => { ACT.install(el('wingman')); ACT.useprofile(el('hardcore')); drain(); const r = isOn('wingman', 'default') && !isOn('wingman', 'hardcore'); ACT.useprofile(el('default')); return r; });
   step('update is per profile', () => { ACT.update(el('harrier-kai')); drain(); return verOf('harrier-kai', 'default') === '1.4.0' && verOf('harrier-kai', 'friday') === '1.3.2'; });
   step('remove during update does not crash', () => { ACT.update(el('minimap')); removeMods(['minimap']); drain(); return !isInst('minimap'); });
   step('undo the removal', () => { const t = S.toasts.filter(q => q.action === 'Undo').pop(); t.fn(); return isInst('minimap'); });
-  step('bulk off, switch profile, undo restores the first profile', () => { setOn(['delivery', 'sounds'], false); ACT.profile(el('hardcore')); const t = S.toasts.filter(q => q.action === 'Undo').pop(); t.fn(); ACT.profile(el('default')); return isOn('delivery') && isOn('sounds'); });
+  step('bulk off, switch profile, undo restores the first profile', () => { setOn(['delivery', 'sounds'], false); ACT.useprofile(el('hardcore')); const t = S.toasts.filter(q => q.action === 'Undo').pop(); t.fn(); ACT.useprofile(el('default')); return isOn('delivery') && isOn('sounds'); });
   step('mod panel tabs', () => { ['about', 'new', 'needs'].forEach(tab => { S.panel = { kind: 'mod', id: 'spectator', tab }; render(); }); S.panel = { kind: 'mod', id: 'local-testhud' }; render(); S.panel = null; });
   step('join a server with missing mods: temporary profile, then game runs', () => { S.page = 'servers'; S.panel = { kind: 'server', id: 's2' }; render(); ACT.join(el('s2')); const temp = profile().temp; drain(); return temp && S.running && isOn('minimap') && isOn('coastal-strike'); });
   step('game closes: temporary profile is removed', () => { ACT.running(); return S.profile === 'default' && !PROFILES.some(p => p.temp); });
   step('cancelled download cancels the join', () => { ACT.join(el('s5')); const d = S.downloads.find(q => q.pct < 100); ACT.dlcancel(el(d.id)); drain(); const r = !S.running && !S.pendingJoin; if (profile().temp) { PROFILES.splice(PROFILES.indexOf(profile()), 1); S.profile = 'default'; } return r; });
   step('server whose mods are only off is not "ready"', () => { INST['minimap'].on.default = false; const st = srvState(SERVERS.find(s => s.id === 's3')); INST['minimap'].on.default = true; return !st.ready && st.off === 1; });
   step('server with unknown mods', () => { S.panel = { kind: 'server', id: 's4' }; render(); return srvState(SERVERS.find(s => s.id === 's4')).unknown; });
-  step('import as a new profile keeps Default versions', () => { const before = verOf('map-markings', 'default'); ACT.import(); render(); ACT.doimport(); drain(); const p = profile(); const r = p.pack && verOf('map-markings', p.id) === '0.1.5' && verOf('map-markings', 'default') === before; ACT.profile(el('default')); return r; });
+  step('import as a new profile keeps Default versions', () => { const before = verOf('map-markings', 'default'); ACT.import(); render(); ACT.doimport(); drain(); const p = profile(); const r = p.pack && verOf('map-markings', p.id) === '0.1.5' && verOf('map-markings', 'default') === before; ACT.useprofile(el('default')); return r; });
   step('import into Default with a conflict kept', () => { ACT.import(); S.overlay.mode = 'add'; render(); ACT.doimport(); drain(); return verOf('map-markings', 'default') === '0.1.6' && isOn('smoke-trails'); });
-  step('pack update changes only Friday squad', () => { const before = verOf('loadout-presets', 'default'); ACT.profile(el('friday')); ACT.packupdate(); render(); ACT.dopackupdate(); drain(); const r = verOf('loadout-presets', 'friday') === '1.5.0' && verOf('loadout-presets', 'default') === before && !isOn('better-flares', 'friday'); ACT.profile(el('default')); return r; });
+  step('adding a pack to an inactive profile keeps installed mods on in Default', () => {
+    ACT.profile(el('hardcore')); ACT.import(); S.overlay.mode = 'add'; ACT.doimport(); drain();
+    const added = S.profile === 'default' && isOn('smoke-trails') && isOn('smoke-trails', 'default');
+    ACT.profile(el('default')); return added;
+  });
+  step('pack update changes only Friday squad', () => { const before = verOf('loadout-presets', 'default'); ACT.profile(el('friday')); ACT.packupdate(); render(); ACT.dopackupdate(); drain(); const r = verOf('loadout-presets', 'friday') === '1.5.0' && verOf('loadout-presets', 'default') === before && !isOn('better-flares', 'friday') && S.profile === 'default'; ACT.profile(el('default')); return r; });
   step('broken-mod test finds the mod and restores the profile', () => {
     const before = installedIds().filter(id => isOn(id)); ACT.trouble(); render(); ACT.tstart(); render(); ACT.tanswer(el({ v: 'gone' })); render();
     for (let i = 0; i < 12 && S.trouble.phase === 'test'; i++) {
@@ -78,13 +132,13 @@
     return gone && ui && back && moved && reset;
   });
   step('a setting that uses the general value cannot be changed from the view of one profile', () => { S.page = 'settings'; S.set.scope = 'profile'; S.set.pid = 'friday'; delete S.set.ov.friday.onUpdate; setSetting('onUpdate', 'Update by itself'); render(); const r = VAL.onUpdate === 'Tell me' && !!document.querySelector('.srow.inherit select[disabled]'); S.set.scope = 'all'; return r; });
-  step('profile switch while mods download: the join uses its own profile and cleans it up', () => { delete INST['vr-hands']; ACT.join(el('s5')); const tmp = S.profile, pending = !!S.pendingJoin; ACT.profile(el('hardcore')); drain(); const r = pending && S.running && S.profile === tmp; ACT.profile(el('hardcore')); ACT.running(); const r2 = !PROFILES.some(p => p.id === tmp) && S.profile === 'hardcore'; S.profile = 'default'; return r && r2; });
+  step('profile switch while mods download: the join uses its own profile and cleans it up', () => { delete INST['vr-hands']; ACT.join(el('s5')); const tmp = S.profile, pending = !!S.pendingJoin; ACT.useprofile(el('hardcore')); drain(); const r = pending && S.running && S.profile === tmp; ACT.useprofile(el('hardcore')); ACT.running(); const r2 = !PROFILES.some(p => p.id === tmp) && S.profile === 'hardcore'; S.profile = 'default'; return r && r2; });
   step('password is needed and stays when the panel is drawn again', () => { S.page = 'servers'; ACT.opensrv(el('s4')); render(); ACT.join(el('s4')); const blocked = !S.running; setPath('srv.pw', 'abc'); render(); const kept = document.getElementById('srv-pw').value === 'abc'; ACT.join(el('s4')); const r = S.running; ACT.running(); S.panel = null; return blocked && kept && r; });
   step('a new server profile shows the profiles again when they were hidden', () => { setSetting('showProfiles', false); S.srv.mode = 'new'; ACT.join(el('s11')); drain(); const r = VAL.showProfiles === true && S.running; ACT.running(); S.profile = 'default'; return r; });
   step('command search', () => { ACT.palette(); ['', 'map', 'upd', 'friday', 'zzzz'].forEach(q => { S.pal.q = q; render(); }); S.pal.q = 'map'; render(); const it = S.pal.items[0]; S.overlay = null; it.fn(); return S.panel && S.panel.kind === 'mod'; });
-  step('dialogs render', () => { ['newprofile', 'share', 'drop'].forEach(k => { ACT[k === 'drop' ? 'mockdrop' : k](); render(); }); S.overlay = null; ACT.newprofile(); S.overlay.name = 'Test'; S.overlay.own = true; ACT.docreate(); const r = S.set.ov[S.profile].ownSettingsP === true; ACT.profile(el('default')); return r; });
+  step('dialogs render', () => { ['newprofile', 'share', 'drop'].forEach(k => { ACT[k === 'drop' ? 'mockdrop' : k](); render(); }); S.overlay = null; ACT.newprofile(); S.overlay.name = 'Test'; S.overlay.own = true; ACT.docreate(); const r = S.set.ov[S.profile].ownSettingsP === true; ACT.useprofile(el('default')); return r; });
   step('settings: every category, search and profile scope', () => { S.page = 'settings'; CATS.forEach(c => { S.set.cat = c[0]; render(); }); ['update', 'path', 'steam', 'zzz'].forEach(q => { S.set.q = q; render(); }); S.set.q = ''; S.set.scope = 'profile'; render(); ACT.ovset(el({ key: 'onLaunch' })); render(); ACT.ovreset(el({ key: 'onLaunch' })); S.set.scope = 'all'; });
-  step('hiding profiles returns to Default', () => { ACT.profile(el('hardcore')); setSetting('showProfiles', false); const r = S.profile === 'default'; pages(); setSetting('showProfiles', true); return r; });
+  step('hiding profiles returns to Default', () => { ACT.useprofile(el('hardcore')); setSetting('showProfiles', false); const r = S.profile === 'default'; pages(); setSetting('showProfiles', true); return r; });
   step('hiding servers', () => { S.page = 'servers'; setSetting('showServers', false); const r = S.page !== 'servers'; render(); setSetting('showServers', true); return r; });
   step('mock states', () => { ['first', 'loading', 'offline', 'empty', 'normal'].forEach(m => { S.mock = m; ['browse', 'library'].forEach(p => { S.page = p; render(); }); }); });
   step('light theme', () => { ACT.theme(el({ v: 'light' })); render(); ACT.theme(el({ v: 'dark' })); });

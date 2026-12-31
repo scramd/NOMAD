@@ -48,7 +48,7 @@ const I = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 16 16" aria-hidden="t
 const S = {
   theme: 'dark', page: 'browse', profile: 'default', mock: 'normal', running: false,
   browse: { q: '', sort: 'downloads', view: 'grid', tags: [], tagMode: 'any', hideTags: [], hidePick: false, type: 'all', have: 'all', fits: false, facets: false, allTags: false },
-  lib: { filter: 'all', q: '', sort: 'name', dir: 1, sel: new Set(), anchor: null, focus: null },
+  lib: { viewed: null, switched: null, filter: 'all', q: '', sort: 'name', dir: 1, sel: new Set(), anchor: null, focus: null },
   srv: { q: '', chips: new Set(), sort: 'p', dir: -1 },
   set: { cat: 'game', q: '', scope: 'all', ov: { hardcore: { ownSettingsP: true, console: true }, friday: {}, default: {} } },
   panel: null, overlay: null, menu: null, dlpop: false,
@@ -57,34 +57,37 @@ const S = {
 const VAL = Object.fromEntries(SETTINGS.filter(s => 'val' in s).map(s => [s.key, s.val]));
 const setting = k => { const o = S.set.ov[S.profile]; return o && k in o ? o[k] : VAL[k]; };
 
-const profile = (id = S.profile) => PROFILES.find(p => p.id === id);
+// Only Library edits the viewed profile. Browse and Play still use the active one.
+const editId = () => (S.page === 'library' && S.lib.viewed) || S.profile;
+const editingActive = () => editId() === S.profile;
+const profile = (id = editId()) => PROFILES.find(p => p.id === id);
 // A profile name made unique: Squad, Squad (2), Squad (3). The profile `except` (being renamed) does not count.
 const uniqueName = (name, except) => { const taken = new Set(PROFILES.filter(p => p.id !== except).map(p => p.name.trim().toLowerCase())), base = name.trim(); if (!taken.has(base.toLowerCase())) return base; let n = 2; while (taken.has(`${base} (${n})`.toLowerCase())) n++; return `${base} (${n})`; };
 // The profile whose own settings are shown, and the way to join a server that is selected now.
 const setPid = () => S.set.scope === 'profile' && PROFILES.some(p => p.id === S.set.pid) ? S.set.pid : S.profile;
 const joinMode = () => S.srv.mode || (JOIN_MODES.find(m => m[1] === VAL.joinMods) || JOIN_MODES[0])[0];
 const isInst = id => S.mock !== 'empty' && !!INST[id];
-const isOn = (id, p = S.profile) => !!(isInst(id) && INST[id].on[p]);
+const isOn = (id, p = editId()) => !!(isInst(id) && INST[id].on[p]);
 // Each profile uses its own version of a mod. The store keeps every version that a profile uses.
-const verOf = (id, p = S.profile) => INST[id] ? ((INST[id].ver && INST[id].ver[p]) || INST[id].v) : null;
-const setVer = (id, v, p = S.profile) => { (INST[id].ver = INST[id].ver || {})[p] = v; };
-const packManaged = (id, p = S.profile) => { const q = profile(p); return !!(q && q.pack && q.pack.mods && q.pack.mods.includes(id)); };
+const verOf = (id, p = editId()) => INST[id] ? ((INST[id].ver && INST[id].ver[p]) || INST[id].v) : null;
+const setVer = (id, v, p = editId()) => { (INST[id].ver = INST[id].ver || {})[p] = v; };
+const packManaged = (id, p = editId()) => { const q = profile(p); return !!(q && q.pack && q.pack.mods && q.pack.mods.includes(id)); };
 const hasUpdate = id => isInst(id) && !MOD[id].local && !packManaged(id) && verOf(id) !== MOD[id].v;
 const updOf = id => MOD[id].upd + (isInst(id) && verOf(id) !== MOD[id].v ? 38 : 0);
 const usedIn = id => PROFILES.filter(p => isOn(id, p.id)).map(p => p.name);
 const dlOf = id => S.downloads.find(d => d.id === id && d.pct < 100);
 const installedIds = () => S.mock === 'empty' ? [] : Object.keys(INST);
-const onCount = (p = S.profile) => installedIds().filter(id => isOn(id, p)).length;
+const onCount = (p = editId()) => installedIds().filter(id => isOn(id, p)).length;
 const updates = () => installedIds().filter(hasUpdate);
 
 // Problems that the Library shows as badges on the row.
-function problems(id) {
+function problems(id, p = editId()) {
   const x = MOD[id], st = INST[id], out = [];
   if (!st) return out;
   if (st.problem === 'missing') out.push({ kind: 'danger', key: 'missing', text: 'File missing' });
-  if (isOn(id)) {
-    x.deps.forEach(d => { if (!isOn(d)) out.push({ kind: 'warn', key: 'dep', dep: d, text: 'Needs ' + MOD[d].name }); });
-    x.conflicts.concat(MODS.filter(o => o.conflicts.includes(id)).map(o => o.id)).forEach(c => { if (isOn(c)) out.push({ kind: 'warn', key: 'conflict', other: c, text: 'Conflicts with ' + MOD[c].name }); });
+  if (isOn(id, p)) {
+    x.deps.forEach(d => { if (!isOn(d, p)) out.push({ kind: 'warn', key: 'dep', dep: d, text: 'Needs ' + MOD[d].name }); });
+    x.conflicts.concat(MODS.filter(o => o.conflicts.includes(id)).map(o => o.id)).forEach(c => { if (isOn(c, p)) out.push({ kind: 'warn', key: 'conflict', other: c, text: 'Conflicts with ' + MOD[c].name }); });
   }
   if (VAL.warnOld && x.game !== GAME_VERSION) out.push({ kind: '', key: 'old', text: 'Made for ' + x.game });
   return out;
@@ -197,8 +200,8 @@ function libList() {
   const f = { on: id => isOn(id), off: id => !isOn(id), upd: hasUpdate, local: id => INST[id].source === 'local', prob: hasProblem }[l.filter];
   if (f) ids = ids.filter(f);
   if (l.q.trim()) ids = ids.filter(id => fuzzy(l.q.trim(), MOD[id].name));
-  const key = { name: id => MOD[id].name.toLowerCase(), size: id => MOD[id].size, upd: id => updOf(id), source: id => sourceOf(id), on: id => isOn(id) ? 0 : 1, ver: id => hasUpdate(id) ? 0 : 1 }[l.sort];
-  ids.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * l.dir || MOD[a].name.localeCompare(MOD[b].name));
+  const key = { name: id => MOD[id].name.toLowerCase(), size: id => MOD[id].size, upd: id => updOf(id), source: id => sourceOf(id), ver: id => hasUpdate(id) ? 0 : 1 }[l.sort];
+  ids.sort((a, b) => isOn(b) - isOn(a) || (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * l.dir || MOD[a].name.localeCompare(MOD[b].name));
   return ids;
 }
 const sourceOf = id => INST[id].source === 'local' ? 'Local file' : packManaged(id) ? 'Modpack' : 'Registry';
@@ -236,10 +239,10 @@ function toast(text, action, fn, ms = 7000) {
   setTimeout(() => { const i = S.toasts.indexOf(t); if (i >= 0) { S.toasts.splice(i, 1); render(); } }, ms);
 }
 let ticking = null;
-function download(id, kind) {
+function download(id, kind, p = editId()) {
   if (dlOf(id)) return;
   S.downloads = S.downloads.filter(d => d.id !== id);
-  S.downloads.push({ id, kind, pct: 0, speed: 6 + (hash(id) % 14), profile: S.profile });
+  S.downloads.push({ id, kind, pct: 0, speed: 6 + (hash(id) % 14), profile: p });
   if (!ticking) ticking = setInterval(tick, 260);
 }
 function tick() {
@@ -261,7 +264,7 @@ function tick() {
 }
 function finish(d) {
   const x = MOD[d.id];
-  if (d.kind === 'update' && !INST[d.id]) return;
+  if (!profile(d.profile) || (d.kind === 'update' && !INST[d.id])) return;
   if (d.kind === 'update') {
     setVer(d.id, d.ver || x.v, d.profile);
     if (!d.quiet) toast(`Updated ${x.name} to ${x.v}`, "What's new", () => { S.panel = { kind: 'mod', id: d.id, tab: 'new' }; });
@@ -271,12 +274,12 @@ function finish(d) {
     if (!d.quiet) toast(`Installed ${x.name} and turned it on in ${profile(d.profile).name}`, 'Undo', () => { delete INST[d.id]; (d.with || []).forEach(q => delete INST[q]); });
   }
 }
-function install(id, quiet) {
+function install(id, quiet, p = editId()) {
   const need = VAL.autoDeps ? MOD[id].deps.filter(d => !isInst(d)) : [];
-  need.forEach(d => { download(d, 'install'); S.downloads[S.downloads.length - 1].quiet = true; });
-  download(id, 'install'); const rec = S.downloads[S.downloads.length - 1]; rec.with = need; if (quiet) rec.quiet = true;
+  need.forEach(d => { download(d, 'install', p); S.downloads[S.downloads.length - 1].quiet = true; });
+  download(id, 'install', p); const rec = S.downloads[S.downloads.length - 1]; rec.with = need; if (quiet) rec.quiet = true;
   if (need.length && !quiet) toast(`${MOD[id].name} needs ${need.map(d => MOD[d].name).join(' and ')}. Installing both.`);
-  MOD[id].deps.filter(d => isInst(d) && !isOn(d)).forEach(d => { INST[d].on[S.profile] = true; });
+  MOD[id].deps.filter(d => isInst(d) && !isOn(d, p)).forEach(d => { INST[d].on[p] = true; });
 }
 function removeMods(ids) {
   const keep = ids.map(id => [id, INST[id]]);
@@ -286,8 +289,19 @@ function removeMods(ids) {
   const where = ids.length === 1 && VAL.showProfiles && PROFILES.length > 1 ? keep[0][1] && PROFILES.filter(p => keep[0][1].on[p.id]).map(p => p.name) : [];
   toast(ids.length === 1 ? `Uninstalled ${MOD[ids[0]].name}${where.length ? '. It was on in ' + where.join(' and ') : ''}` : `Uninstalled ${ids.length} mods${VAL.showProfiles && PROFILES.length > 1 ? ' from all profiles' : ''}`, 'Undo', () => keep.forEach(([id, st]) => INST[id] = st), 8000);
 }
-function setOn(ids, on) {
-  const p = S.profile, before = ids.map(id => [id, isOn(id)]);
+function setOn(ids, on, p = editId()) {
+  const before = ids.map(id => [id, isOn(id, p)]);
   ids.forEach(id => { INST[id].on[p] = on; });
+  if (p === editId() && before.some(([, was]) => was !== on)) {
+    clearTimeout(S.lib.switched?.timer);
+    S.lib.switched = null;
+    if (ids.length === 1) {
+      const timer = setTimeout(() => {
+        S.lib.switched = null;
+        $('.switch-tag')?.remove();
+      }, 2500);
+      S.lib.switched = { id: ids[0], p, on, timer };
+    }
+  }
   if (ids.length > 1) toast(`${on ? 'Turned on' : 'Turned off'} ${ids.length} mods`, 'Undo', () => before.forEach(([id, v]) => { if (INST[id]) INST[id].on[p] = v; }));
 }

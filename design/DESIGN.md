@@ -10,6 +10,7 @@ This file says what to build. The mock in `design/mock/` shows it: it is the agr
 - `design/mock/shots/*.png`: pictures of every screen and state (1360 x 860, some at 760 px width).
 - `design/mock/src/`: `data.js` (invented mods, servers, profiles and mock settings), `core.js` (state and rules), `views.js` (screens), `app.js` (dialogs, command search, actions, keyboard), `styles.css` (all sizes, colours and spacing), `selftest.js` (the expected result of each action).
 - The row of buttons under the window is not part of the app. It switches states: first start, mod list loading, no connection, no mods yet, game is running, a dragged file, a modpack import, light theme.
+- To view another Library without changing the active profile, use `#page=library&viewed=hardcore`. The `prof` key sets the active profile.
 - Start state through the address: `#fill=1&page=library&panel=mod:minimap`. Keys: `page` (browse, library, servers, settings), `theme` (dark, light), `mock` (normal, first, loading, offline, empty), `prof`, `q`, `view` (grid, list), `tags`, `hide` (hidden tags), `lf` (all, on, off, upd, local, prob), `sel`, `cat`, `scope` (all, profile), `pid`, `sq`, `panel` (`mod:<id>`, `server:<id>`), `tab` (about, new, needs), `overlay` (palette, import, packupdate, newprofile, share, trouble, drop), `mode` (new, add), `join` (tempplus, temp, new, add), `pq`, `running=1`, `dl`, `trouble=1`.
 
 ## Direction
@@ -47,6 +48,7 @@ Sizes that matter: title bar 38 px, sidebar 216 px (52 px icon rail in a narrow 
 
 - **Installed mods** are stored once per version in NOMAD's own store. The Library lists every installed mod.
 - **A profile** is a list of mods that are on, with the version of each. There is always a profile `Default`. A player can ignore profiles and can hide them (then NOMAD uses Default).
+- **Viewing a profile** opens its Library without applying it. Highlight the viewed profile and put a checkmark beside the active one. Switches and versions in the Library belong to the viewed profile. When it is inactive, offer "Use this profile" in the header. The Play box and Browse still use the active profile.
 - **A modpack** is a profile that you can share as a file. An import shows a preview first and makes a new profile by default. A file inside a pack that is not from the registry is off by default and gets a warning. A pack can carry an address where its newer versions appear.
 - **Uninstall** removes a mod from the Library and all profiles, with Undo. Stored copies remain on disk.
 - First-start takeover leaves the original files in place. Applying a profile, launching the game, repair and recovery can write to the game folder.
@@ -60,6 +62,8 @@ Read the mock for the details. The points below are the rules that are easy to m
 **Browse.** Three rows on top only with the default sort (updated this week, new, for mods you have), then all mods. Filters: Show, Kind, Tags (any or all), Game version. A second click on a selected option clears it; a Clear button shows in a heading when something is selected; counts follow the other filters. Hide a tag: when the pointer is over a tag, or a tag has keyboard focus, its count changes to a "Hide" button (the minus key does the same). A hidden tag removes its mods whatever Any or All is set to. It leaves the tag list and moves to a group "Hide mods with" under the tags; that group exists only while a tag is hidden and has "Add a tag" for more. Over the list a hidden tag shows as a dashed chip "Without Map". × on the group row or the chip shows the mods again; Clear all also resets hidden tags. Grid or list. Search looks in name, tags, author and description and shows why a mod matched. One button per mod that follows its state: Install, Repair, Update, Turn on, On.
 
 **Library.** Dense table: select box, switch, icon, name with problem badges, version, source, size, release date. A mod that is off has a grey icon, a grey name in normal weight and grey values. Quick filters with counts. Shift-click and Ctrl-click select; a bar with actions for the selection. Problem badges open a menu of fixes. Keyboard: arrows, Space, Enter, Delete, Ctrl A. "Find the mod that breaks the game" is a guided test: first all mods off, then halves; mods stay with the mods they need; the profile is restored at the end.
+
+With the default grouping, show enabled mods first without a heading. Separate the remaining rows with a single "Disabled" heading and count. Omit empty sections. Sort each section independently. After a switch changes, briefly mark the row "Enabled" or "Disabled" in the style of the "New" tag. Do not scroll to follow it.
 
 **Mod panel.** Tabs About, Readme, What's new, Needs. Readme is not in the mock (see `STATUS.md`). Per-profile switches and versions. A version selector to go back.
 

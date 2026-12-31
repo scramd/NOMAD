@@ -5,7 +5,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const multi = () => VAL.showProfiles && PROFILES.length > 1;
 
 function vSide() {
-  const upd = updates().length, p = profile();
+  const upd = updates().length, p = profile(S.profile);
   const nav = (page, ic, label, extra = '') => `<button class="nav ${S.page === page ? 'cur' : ''}" data-act="nav" data-page="${page}" title="${label}">${I(ic)}<span class="lbl-t">${label}</span>${extra}</button>`;
   let h = nav('browse', 'browse', 'Browse') + nav('library', 'library', 'Library', upd ? `<span class="count" title="${plural(upd, 'update', 'updates')}">${upd}</span>` : '');
   if (VAL.showServers) h += nav('servers', 'server', 'Servers');
@@ -13,7 +13,8 @@ function vSide() {
     h += `<h3><span>Profiles</span><button class="iconbtn sm" data-act="newprofile" title="New profile">${I('plus')}</button></h3><div class="prof-list">`;
     PROFILES.forEach(q => {
       const tail = q.temp ? I('clock') : q.pack && q.pack.next ? '<span class="upd">update</span>' : onCount(q.id);
-      h += `<button class="nav prof ${q.id === S.profile ? 'act' : ''}" data-act="profile" data-id="${q.id}" data-ctx="profile" title="${esc(q.name)}${q.id === S.profile ? ' (in use)' : ''}. Right-click for more."><span class="dot"></span><span class="ini">${esc(q.name.slice(0, 1).toUpperCase())}</span><span class="lbl-t ell">${esc(q.name)}</span><span class="tail"><span class="cnt">${tail}</span><span class="iconbtn sm more" role="button" tabindex="0" data-act="profmore" data-id="${q.id}" title="Actions for ${esc(q.name)}">${I('more')}</span></span></button>`;
+      const selected = S.page === 'library' && q.id === editId(), active = q.id === S.profile;
+      h += `<button class="nav prof ${selected ? 'cur' : ''} ${active ? 'act' : ''}" aria-pressed="${selected}" aria-label="${esc(q.name)}${active ? ' (in use)' : ''}" data-act="profile" data-id="${q.id}" data-ctx="profile" title="${esc(q.name)}${active ? ' (in use)' : ''}. View Library. Right-click for more."><span class="dot">${active ? I('check') : ''}</span><span class="ini">${esc(q.name.slice(0, 1).toUpperCase())}</span><span class="lbl-t ell">${esc(q.name)}</span><span class="tail"><span class="cnt">${tail}</span><span class="iconbtn sm more" role="button" tabindex="0" data-act="profmore" data-id="${q.id}" title="Actions for ${esc(q.name)}">${I('more')}</span></span></button>`;
     });
     h += '</div>';
   }
@@ -24,10 +25,10 @@ function vSide() {
     h += `<button class="dlrow" data-act="dlpop" title="Downloads"><span class="row">${I('download')}<span class="t">${left.length ? plural(left.length, 'download', 'downloads') : 'Downloads finished'}</span></span>${left.length ? `<span class="bar"><i data-dltotal style="width:${avg}%"></i></span>` : ''}</button>`;
   }
   h += `<div class="playbox">`;
-  if (VAL.showProfiles) h += `<button class="who" data-act="profmenu" title="Use another profile, or change this one"><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>`;
-  h += `<div class="sub">${p.temp ? 'Temporary, for a server. ' : ''}${onCount()} of ${installedIds().length} mods on</div>`;
+  if (VAL.showProfiles) h += `<button class="who" data-act="profmenu" title="Play uses ${esc(p.name)}. View profiles or change this one."><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>`;
+  h += `<div class="sub">${p.temp ? 'Temporary, for a server. ' : ''}${onCount(p.id)} of ${installedIds().length} mods on</div>`;
   h += S.running ? `<div class="running" title="Nuclear Option is running"><span>Game is running</span></div>`
-    : `<div class="go"><button class="btn primary" data-act="play" title="Start Nuclear Option (Ctrl Enter)">${I('play')}<span class="t">Play</span></button><button class="btn primary" data-act="playmenu" title="More ways to start">${I('chevd')}</button></div>`;
+    : `<div class="go"><button class="btn primary" data-act="play" title="Start Nuclear Option${multi() ? ' with ' + esc(p.name) : ''} (Ctrl Enter)">${I('play')}<span class="t">Play</span></button><button class="btn primary" data-act="playmenu" title="More ways to start">${I('chevd')}</button></div>`;
   h += `</div>` + nav('settings', 'gear', 'Settings');
   return h;
 }
@@ -207,25 +208,28 @@ function vGraph() {
 function vLibrary() {
   const c = libCounts(), ids = libList(), l = S.lib, p = profile(), ups = updates();
   const chip = (k, t, n) => `<button class="chip ${l.filter === k ? 'cur' : ''}" data-act="libfilter" data-v="${k}">${t}<span class="n">${n}</span></button>`;
-  let h = `<div class="ph"><h1>Library</h1>${VAL.showProfiles ? `<button class="btn ghost" data-act="profmenu2" title="Use another profile, or change this one">${esc(p.name)}${I('chevd')}</button>` : ''}<span class="grow"></span>
-    ${ups.length ? `<button class="btn upd" data-act="updateall" title="${multi() ? 'Updates the versions that ' + esc(p.name) + ' uses' : ''}">${I('up')}Update all (${ups.length})</button>` : installedIds().length ? `<button class="btn ghost" data-act="lookforupdates">${I('refresh')}Look for updates</button>` : ''}
-    <button class="btn" data-act="addfile">${I('plus')}Add from a file</button>
-    <button class="iconbtn" data-act="libmore" title="More">${I('more')}</button></div>`;
+  let h = `<div class="ph"><h1>Library</h1>${VAL.showProfiles ? `<button class="btn ghost" data-act="profmenu2" title="View a profile, or change ${esc(p.name)}"><span class="ell">${esc(p.name)}</span>${I('chevd')}</button>` : ''}${!editingActive() ? `<button class="btn" data-act="useprofile" data-id="${p.id}">${I('check')}Use this profile</button>` : ''}<span class="grow"></span>
+    ${ups.length ? `<button class="btn upd" data-act="updateall" title="${multi() ? 'Updates the versions that ' + esc(p.name) + ' uses' : ''}">${I('up')}Update all (${ups.length})</button>` : editingActive() && installedIds().length ? `<button class="btn ghost" data-act="lookforupdates">${I('refresh')}Look for updates</button>` : ''}
+    <span class="row"><button class="btn" data-act="addfile">${I('plus')}Add from a file</button>
+    <button class="iconbtn" data-act="libmore" title="More">${I('more')}</button></span></div>`;
   if (!installedIds().length) return h + `<div class="empty">${I('library')}<h2>No mods yet</h2><p>Install a mod from Browse, or drop a mod file or a modpack on this window.</p><div class="row"><button class="btn strong" data-act="gobrowse">Browse the most downloaded mods</button><button class="btn" data-act="import">Import a modpack</button></div></div>`;
   const disk = storageData();
   h += `<button class="space-summary" id="library-space" data-act="storage"><b>Library storage</b><span class="space-bar" aria-hidden="true">${storageGroups(disk.mods, disk.total).tiles.map(m => `<i style="flex:${m.size};background:${m.tint}"></i>`).join('')}</span><span>${size(disk.total)} on disk</span>${I("chevr")}</button>`;
   h += `<div class="tools">${chip('all', 'All', c.all)}${chip('on', 'On', c.on)}${chip('off', 'Off', c.off)}${chip('upd', 'Updates', c.upd)}${chip('local', 'Local files', c.local)}${chip('prob', 'Problems', c.prob)}<span class="grow"></span>
     <div class="field" style="width:200px">${I('search')}<input id="lq" data-in="lib.q" placeholder="Filter by name" value="${esc(l.q)}"></div></div>`;
-  if (S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NOMAD turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
-  if (S.running) h += `<div class="note">${I('info')}<span>Nuclear Option is running. Changes apply the next time you start the game.</span></div>`;
+  if (editingActive() && S.trouble && (S.trouble.phase === 'test' || S.trouble.phase === 'base')) h += `<div class="note warn">${I('split')}<span>You are looking for a broken mod. ${S.trouble.off.length} mods are off for the test. NOMAD turns them on again at the end.</span><button class="btn sm" data-act="trouble">Continue</button></div>`;
+  if (S.running && editingActive()) h += `<div class="note">${I('info')}<span>Nuclear Option is running. Changes apply the next time you start the game.</span></div>`;
   if (p.pack && p.pack.next) h += `<div class="note">${I('box')}<span>${esc(p.name)} ${p.pack.next} by ${esc(p.pack.by)} is out. You have ${p.pack.v}.</span><button class="btn sm upd" data-act="packupdate">See what changes</button></div>`;
   if (p.temp) h += `<div class="note">${I('clock')}<span>Temporary profile for the server ${esc(p.name)}. NOMAD removes it ${VAL.tempKeep === 'After 7 days' ? 'after 7 days' : 'when the game closes'}.</span><button class="btn sm" data-act="keeptemp">Keep this profile</button></div>`;
   const sh = (k, t) => `<button class="${l.sort === k ? 'cur' : ''}" data-act="libsort" data-v="${k}">${t}${l.sort === k ? I(l.dir > 0 ? 'chevu' : 'chevd') : ''}</button>`;
   const allSel = ids.length && ids.every(id => l.sel.has(id));
   h += `<div class="scroll ${l.sel.size ? 'has-bulk' : ''}" data-scroll="lib"><div class="tbl" role="grid"><div class="tr head lib-cols">
-    <button class="ck ${allSel ? 'cur' : ''}" data-act="libselall" title="Select all">${I('check')}</button>${sh('on', 'On')}<span></span>${sh('name', 'Name')}<span title="Sort: mods with an update first">${sh('ver', 'Version')}</span><span class="c-src">${sh('source', 'Source')}</span><span class="c-size r">${sh('size', 'Size')}</span><span title="Release date of the version you have">${sh('upd', 'Released')}</span><span></span></div>`;
-  ids.forEach(id => {
+    <button class="ck ${allSel ? 'cur' : ''}" data-act="libselall" title="Select all">${I('check')}</button><span>On</span><span></span>${sh('name', 'Name')}<span title="Sort: mods with an update first">${sh('ver', 'Version')}</span><span class="c-src">${sh('source', 'Source')}</span><span class="c-size r">${sh('size', 'Size')}</span><span title="Release date of the version you have">${sh('upd', 'Released')}</span><span></span></div>`;
+  const firstOff = ids.findIndex(id => !isOn(id));
+  ids.forEach((id, i) => {
+    if (i === firstOff) h += `<div class="disabled-divider">Disabled (${ids.length - i})</div>`;
     const x = MOD[id], on = isOn(id), sel = l.sel.has(id), d = dlOf(id), v = verOf(id);
+    const changed = l.switched?.id === id && l.switched.p === p.id && l.switched.on === on;
     const badges = problems(id).map(pr => pr.kind ? `<button class="badge ${pr.kind}" data-act="problem" data-id="${id}" data-key="${pr.key}" title="${esc(pr.text)}. Click for ways to fix it.">${I('alert')}<span class="ell">${esc(pr.text)}</span></button>` : `<span class="badge" title="The author made this version for game ${x.game}. The current game version is ${GAME_VERSION}. It may still work.">${esc(pr.text)}</span>`).join('');
     const ver = d ? `<span class="dlpill" style="height:auto"><span class="bar"><i data-dlbar="${id}" style="width:${d.pct}%"></i></span><span data-dlpct="${id}">${d.pct}%</span></span>`
       : hasUpdate(id) ? `<button class="verup" data-act="update" data-id="${id}" title="Update to ${x.v}${multi() ? ' in ' + esc(p.name) : ''}">${v}${I('chevr')}${x.v}</button>`
@@ -233,14 +237,14 @@ function vLibrary() {
     h += `<div class="tr body lib-cols ${sel ? 'picked' : ''} ${l.focus === id ? 'foc' : ''} ${on ? '' : 'off'}" data-act="librow" data-id="${id}" role="row">
       <button class="ck ${sel ? 'cur' : ''}" data-act="libsel" data-id="${id}" aria-label="Select ${esc(x.name)}">${I('check')}</button>
       ${tog(on, 'toggle', `data-id="${id}"`, (on ? 'Turn off ' : 'Turn on ') + x.name)}${icon(x)}
-      <div class="nm"><b>${esc(x.name)}</b>${badges}</div><div class="narrow nw">${ver}</div><div class="c-src muted nw">${sourceOf(id)}</div><div class="c-size r muted narrow nw">${size(x.size)}</div><div class="muted narrow nw">${ago(updOf(id))}</div>
+      <div class="nm"><b>${esc(x.name)}</b>${changed ? `<span class="tag switch-tag">${on ? 'Enabled' : 'Disabled'}</span>` : ''}${badges}</div><div class="narrow nw">${ver}</div><div class="c-src muted nw">${sourceOf(id)}</div><div class="c-size r muted narrow nw">${size(x.size)}</div><div class="muted narrow nw">${ago(updOf(id))}</div>
       <button class="iconbtn sm" data-act="rowmenu" data-id="${id}" title="More">${I('more')}</button></div>`;
   });
   if (!ids.length) h += `<div class="empty"><h2>No mod in this view</h2><button class="btn" data-act="libclear">Show all mods</button></div>`;
   h += `</div><div class="footline"><span>Mod loader BepInEx 5.4.23.4</span><span>Game ${GAME_VERSION}</span></div></div>`;
   if (l.sel.size) {
     const s = [...l.sel];
-    h += `<div class="bulk"><b>${s.length} selected</b><button class="btn sm" data-act="bulk" data-v="on">Turn on</button><button class="btn sm" data-act="bulk" data-v="off">Turn off</button>${s.some(hasUpdate) ? `<button class="btn sm upd" data-act="bulk" data-v="update">Update</button>` : ''}<button class="btn sm danger" data-act="bulk" data-v="remove" title="${multi() ? 'Removes the mods from this computer, for all profiles' : 'Removes the mods from this computer'}">Uninstall</button><button class="iconbtn sm" data-act="bulk" data-v="clear" title="Clear the selection">${I('x')}</button></div>`;
+    h += `<div class="bulk"><b>${s.length} selected</b><button class="btn sm" data-act="bulk" data-v="on">Turn on</button><button class="btn sm" data-act="bulk" data-v="off">Turn off</button>${s.some(hasUpdate) ? `<button class="btn sm upd" data-act="bulk" data-v="update">Update</button>` : ''}${editingActive() ? `<button class="btn sm danger" data-act="bulk" data-v="remove" title="${multi() ? 'Removes the mods from this computer, for all profiles' : 'Removes the mods from this computer'}">Uninstall</button>` : ''}<button class="iconbtn sm" data-act="bulk" data-v="clear" title="Clear the selection">${I('x')}</button></div>`;
   }
   return h;
 }
@@ -338,12 +342,16 @@ function vSettings() {
 
 function vMain() { return { browse: vBrowse, library: vLibrary, servers: vServers, settings: vSettings }[S.page](); }
 
+function modFiles(x) {
+  return `<div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button>${editingActive() ? `<span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span>` : ''}</div>
+    ${editingActive() ? `<div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall${multi() ? ' (all profiles)' : ''}</button></div>` : ''}`;
+}
 function pMod() {
   const x = MOD[S.panel.id], st = INST[x.id], tab = x.local ? 'about' : (S.panel.tab || 'about'), inst = isInst(x.id), d = dlOf(x.id), v = inst ? verOf(x.id) : x.v, p = profile();
   const needN = x.deps.length;
   const main = d ? modAction(x) : !inst ? `<button class="btn strong lg" data-act="install" data-id="${x.id}" ${S.mock === 'offline' ? 'disabled' : ''}>Install<span style="font-weight:400;opacity:.75">${size(x.size)}</span></button>`
     : st.problem === 'missing' ? modAction(x) : hasUpdate(x.id) ? `<button class="btn upd lg" data-act="update" data-id="${x.id}">Update to ${x.v}</button>`
-    : x.local ? `<button class="btn line lg" data-act="noop">${I('file')}Replace the file</button>` : '';
+    : x.local && editingActive() ? `<button class="btn line lg" data-act="noop">${I('file')}Replace the file</button>` : '';
   let h = `<div class="pn-head"><div class="t">${icon(x, 'l')}<div class="grow"><h2>${esc(x.name)}</h2><div class="muted">${x.local ? 'Local file ' : ''}${esc(x.author)}</div></div><button class="iconbtn" data-act="closepanel" title="Close (Esc)">${I('x')}</button></div>
     <div class="row" style="flex-wrap:wrap">${main}${inst ? `<span class="row" style="gap:7px">${tog(isOn(x.id), 'toggle', `data-id="${x.id}"`, 'On in ' + p.name)}<span>${isOn(x.id) ? 'On' : 'Off'}${multi() ? ' in ' + esc(p.name) : ''}</span></span>` : ''}<span class="grow"></span>${inst ? `<button class="iconbtn" data-act="rowmenu" data-id="${x.id}" title="More">${I('more')}</button>` : ''}</div>
     ${problems(x.id).filter(pr => pr.kind).map(pr => `<button class="badge ${pr.kind}" style="height:26px;align-self:flex-start" data-act="problem" data-id="${x.id}" data-key="${pr.key}" title="Click for ways to fix it">${I('alert')}${esc(pr.text)}${I('chevd')}</button>`).join('')}`;
@@ -351,8 +359,7 @@ function pMod() {
     return h + `<div class="pn-meta"><div><span>Added</span>${ago(x.added)}</div><div><span>Size</span>${size(x.size)}</div><div><span>Version in the file</span>${esc(v)}</div></div></div>
       <div class="pn-body" data-scroll="pn-${x.id}"><p>${esc(x.desc)}</p>
       <div><h3>On this computer</h3>${multi() ? PROFILES.map(q => `<div class="kv"><span>${esc(q.name)}</span><span class="end">${tog(isOn(x.id, q.id), 'toggleIn', `data-id="${x.id}" data-p="${q.id}"`, 'On in ' + q.name)}</span></div>`).join('') : ''}
-        <div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button><span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span></div>
-        <div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall</button></div></div></div>`;
+        ${modFiles(x)}</div></div>`;
   }
   h += `<div class="pn-meta"><div><span>Downloads</span>${num(x.dl)}</div><div><span>Newest version</span>${x.v}, ${ago(x.upd)}</div><div><span>Size</span>${size(x.size)}</div>
       <div><span>${inst ? (multi() ? 'Version in ' + esc(p.name) : 'Your version') : 'First release'}</span>${inst ? v : ago(x.added)}</div><div><span>Made for game</span>${x.game === GAME_VERSION ? `<span style="display:inline">${x.game}</span>` : `<span style="display:inline;color:var(--warn)" title="The current game version is ${GAME_VERSION}.">${x.game}</span>`}</div><div><span>Kind</span>${x.type === 'addon' ? 'Add-on' : 'Mod'}${x.side === 'server' ? ', server only' : ''}</div></div></div>
@@ -366,8 +373,7 @@ function pMod() {
       h += `<div><h3>On this computer</h3>`;
       if (multi()) h += PROFILES.map(q => `<div class="kv"><span>${esc(q.name)}</span><span class="end">${isOn(x.id, q.id) ? `<span class="narrow">${verOf(x.id, q.id)}</span>` : ''}${tog(isOn(x.id, q.id), 'toggleIn', `data-id="${x.id}" data-p="${q.id}"`, 'On in ' + q.name)}</span></div>`).join('');
       h += `<div class="kv"><span>${multi() ? 'Version in ' + esc(p.name) : 'Version'}</span><span class="end">${packManaged(x.id) ? `${v}, set by the modpack` : `<select class="sel" data-ch="ver:${x.id}" style="height:24px" title="Go back to an older version, or forward again">${opts(notesFor(x.id).map(n => [n[0], n[0] + (n[0] === x.v ? ' (newest)' : '')]).concat(notesFor(x.id).some(n => n[0] === v) ? [] : [[v, v]]), v)}</select>`}</span></div>
-        <div class="kv"><button class="linkbtn row" data-act="noop" style="gap:6px">${I('folder')}Open the mod folder</button><span class="end"><button class="linkbtn" data-act="noop">Open its settings file</button></span></div>
-        <div class="kv"><button class="linkbtn row" data-act="remove" data-id="${x.id}" style="gap:6px;color:var(--danger)">${I('trash')}Uninstall${multi() ? ' (all profiles)' : ''}</button></div></div>`;
+        ${modFiles(x)}</div>`;
     }
   } else if (tab === 'new') {
     h += notesFor(x.id).map(([nv, when, lines]) => `<div class="ver"><div class="h"><b>${nv}</b><span class="faint">${when}</span>${inst && v === nv ? `<span class="badge ok">${multi() ? 'in ' + esc(p.name) : 'installed'}</span>` : ''}</div>${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<p class="faint">The author gave no notes for this version.</p>'}</div>`).join('') + `<p class="faint">The notes come from the mod's release page.</p>`;

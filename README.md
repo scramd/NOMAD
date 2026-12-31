@@ -16,7 +16,7 @@ Download updates manually for the portable EXE, Flatpak and both ZIPs. The porta
 1. Close Nuclear Option and open NOMAD. Check the game folder. If NOMAD cannot find it, select **Choose folder** and pick the folder Steam opens under **Manage > Browse local files**.
 2. Select **Open my Library** to see existing mods, or **Look for mods first** to browse.
 3. In **Browse**, select **Install** on a mod you trust. Mods can run code on your computer. NOMAD installs the BepInEx mod loader if needed.
-4. In **Library**, turn on the mods you want in your current profile. On Linux, [set the Steam launch option](docs/linux.md#steam-launch-options). Select **Play** to start Nuclear Option through Steam.
+4. In **Library**, turn on the mods you want. If you are viewing a different profile from the one in the Play box, choose **Use this profile** to activate it. On Linux, [set the Steam launch option](docs/linux.md#steam-launch-options). Select **Play** to start Nuclear Option through Steam.
 
 ![The Library shows which mods are on in the current profile. The Needs tab lists aircraft that use Blueprinter.](docs/images/library.png)
 
