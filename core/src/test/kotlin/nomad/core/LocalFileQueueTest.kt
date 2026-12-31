@@ -15,24 +15,25 @@ class LocalFileQueueTest {
         val seed = Demo.state()
         val local = seed.installed.values.first { it.source == ModSource.LOCAL }
         val events = mutableListOf<String>()
-        val mods = object : ModStore by Demo.io().modStore {
-            override suspend fun unusedBytes(state: AppState): Long {
-                if (state.installed.getValue(local.id).defaultVersion == local.defaultVersion) {
-                    events += "scanning"
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        events += "closed"
+        val mods =
+            object : ModStore by Demo.io().modStore {
+                override suspend fun unusedBytes(state: AppState): Long {
+                    if (state.installed.getValue(local.id).defaultVersion == local.defaultVersion) {
+                        events += "scanning"
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            events += "closed"
+                        }
                     }
+                    events += "recounted"
+                    return 4096
                 }
-                events += "recounted"
-                return 4096
-            }
 
-            override suspend fun put(id: String, version: String, file: DownloadedFile) {
-                events += "stored"
+                override suspend fun put(id: String, version: String, file: DownloadedFile) {
+                    events += "stored"
+                }
             }
-        }
         AppStore(seed, Demo.io().copy(modStore = mods), backgroundScope).use { app ->
             app.refreshStoreUsage()
             runCurrent()
@@ -57,23 +58,24 @@ class LocalFileQueueTest {
         val demo = Demo.io()
         val files = mutableListOf<String>()
         var counting = false
-        val mods = object : ModStore by demo.modStore {
-            override suspend fun usedBytes(): Long {
-                counting = true
-                try {
-                    awaitCancellation()
-                } finally {
-                    counting = false
+        val mods =
+            object : ModStore by demo.modStore {
+                override suspend fun usedBytes(): Long {
+                    counting = true
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        counting = false
+                    }
+                }
+
+                override suspend fun addLocal(path: String): Pair<CatalogMod, InstalledMod> {
+                    assertFalse(counting)
+                    files += path
+                    if (files.size == 1) error("Could not read the file")
+                    return demo.modStore.addLocal(path)
                 }
             }
-
-            override suspend fun addLocal(path: String): Pair<CatalogMod, InstalledMod> {
-                assertFalse(counting)
-                files += path
-                if (files.size == 1) error("Could not read the file")
-                return demo.modStore.addLocal(path)
-            }
-        }
         val io = demo.copy(modStore = mods, logger = Logger { _, _ -> })
         AppStore(Demo.state(), io, backgroundScope).use { app ->
             val first = "/sandbox/First.dll"
@@ -85,7 +87,10 @@ class LocalFileQueueTest {
             app.addLocal(first)
             app.addLocal("/sandbox/./First.dll")
             app.addLocal(second)
-            assertEquals(listOf("First.dll", "Second.dll"), app.state.value.localChanges.map { it.file.name })
+            assertEquals(
+                listOf("First.dll", "Second.dll"),
+                app.state.value.localChanges.map { it.file.name },
+            )
             runCurrent()
             assertEquals(listOf(first, first, second), files)
             assertTrue(app.state.value.localChanges.isEmpty())
@@ -113,11 +118,12 @@ class LocalFileQueueTest {
         val seed = Demo.state()
         val local = seed.installed.values.first { it.source == ModSource.LOCAL }
         val copying = CompletableDeferred<Unit>()
-        val mods = object : ModStore by Demo.io().modStore {
-            override suspend fun put(id: String, version: String, file: DownloadedFile) {
-                copying.await()
+        val mods =
+            object : ModStore by Demo.io().modStore {
+                override suspend fun put(id: String, version: String, file: DownloadedFile) {
+                    copying.await()
+                }
             }
-        }
         AppStore(seed, Demo.io().copy(modStore = mods), backgroundScope).use { app ->
             app.replaceLocal(local.id, "/sandbox/new.dll")
             runCurrent()
@@ -137,11 +143,12 @@ class LocalFileQueueTest {
     fun placementRemainsVisibleAfterTheCopyUntilTheGameFolderIsReady() = runTest {
         val demo = Demo.io()
         val placement = CompletableDeferred<Unit>()
-        val folder = object : GameFolder by demo.gameFolder {
-            override suspend fun apply(plan: GamePlan) {
-                placement.await()
+        val folder =
+            object : GameFolder by demo.gameFolder {
+                override suspend fun apply(plan: GamePlan) {
+                    placement.await()
+                }
             }
-        }
         val state = AppState(game = GameInfo(folder = "/sandbox", loaderPresent = true))
         AppStore(state, demo.copy(gameFolder = folder), backgroundScope).use { app ->
             app.addLocal("/sandbox/Test.dll")
@@ -162,13 +169,14 @@ class LocalFileQueueTest {
         val appliedVersions = mutableListOf<String?>()
         val blockSecondApply = CompletableDeferred<Unit>()
         var applyCount = 0
-        val folder = object : GameFolder by demo.gameFolder {
-            override suspend fun apply(plan: GamePlan) {
-                applyCount++
-                if (applyCount == 2) blockSecondApply.await()
-                appliedVersions += plan.versions[local.id]
+        val folder =
+            object : GameFolder by demo.gameFolder {
+                override suspend fun apply(plan: GamePlan) {
+                    applyCount++
+                    if (applyCount == 2) blockSecondApply.await()
+                    appliedVersions += plan.versions[local.id]
+                }
             }
-        }
         AppStore(seed, demo.copy(gameFolder = folder), backgroundScope).use { app ->
             // Establish appliedPlan with v2 (apply #1)
             app.replaceLocal(local.id, "/sandbox/v2.dll")

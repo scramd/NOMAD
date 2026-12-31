@@ -32,6 +32,7 @@ private const val DISCOVERY = ".agent-session"
 internal fun clearStaleAgentSession(home: Path) {
     runCatching { Files.deleteIfExists(home.resolve(DISCOVERY)) }
 }
+
 private const val KEY_BYTES = 32
 private const val REQUEST_LIMIT = 1024 * 1024
 private const val RESPONSE_LIMIT = 8 * REQUEST_LIMIT

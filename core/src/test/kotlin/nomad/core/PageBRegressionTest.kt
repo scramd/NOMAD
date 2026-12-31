@@ -60,7 +60,10 @@ class PageBRegressionTest {
                 "Old versions",
                 "",
                 "1",
-                listOf(PackItem(PackKind.VER, owned, "0.0.1"), PackItem(PackKind.ADD, absent, "0.0.1")),
+                listOf(
+                    PackItem(PackKind.VER, owned, "0.0.1"),
+                    PackItem(PackKind.ADD, absent, "0.0.1"),
+                ),
             )
         for (mode in ImportMode.entries) {
             val rows = importRows(initial, pack, mode)
@@ -88,7 +91,11 @@ class PageBRegressionTest {
         val store = AppStore(Demo.state(), Demo.io().copy(persistence = null))
         try {
             store.importPack(Demo.PACK_IMPORT)
-            assertTrue(store.state.value.toasts.any { it.text.contains("They fill in in the Library as they finish") })
+            assertTrue(
+                store.state.value.toasts.any {
+                    it.text.contains("They fill in in the Library as they finish")
+                }
+            )
             withTimeout(20_000) {
                 while (store.state.value.toasts.none { it.text.contains("is ready") }) delay(50)
             }
@@ -107,7 +114,12 @@ class PageBRegressionTest {
             store.importPack(Demo.PACK_IMPORT)
             store.state.value.downloads.map { it.id }.distinct().forEach(store::cancelDownload)
             withTimeout(20_000) {
-                while (store.state.value.toasts.none { it.text.startsWith("Pacific Wing training pack:") || it.text.contains("is ready") }) delay(50)
+                while (
+                    store.state.value.toasts.none {
+                        it.text.startsWith("Pacific Wing training pack:") ||
+                            it.text.contains("is ready")
+                    }
+                ) delay(50)
             }
             val text = store.state.value.toasts.last { it.text.startsWith("Pacific Wing") }.text
             assertFalse(text.contains("is ready"), text)

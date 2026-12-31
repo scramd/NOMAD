@@ -6,10 +6,10 @@ private val versionText = Regex("\\d+(?:\\.\\d+){1,3}")
  * The game version from Unity's `globalgamemanagers`.
  *
  * A built player holds no field names. PlayerSettings stores three version strings one after the
- * other, each as a little-endian length and its bytes, padded to four bytes: two platform
- * versions and then bundleVersion, the version the game shows. The engine version elsewhere in
- * the file stands alone, so it is never taken for the game version. A file that names
- * bundleVersion in text is read by that name.
+ * other, each as a little-endian length and its bytes, padded to four bytes: two platform versions
+ * and then bundleVersion, the version the game shows. The engine version elsewhere in the file
+ * stands alone, so it is never taken for the game version. A file that names bundleVersion in text
+ * is read by that name.
  */
 internal fun gameVersion(bytes: ByteArray): String? {
     Regex("bundleVersion[\\x00\\s:=]+(\\d+\\.\\d+(?:\\.\\d+){0,2})")

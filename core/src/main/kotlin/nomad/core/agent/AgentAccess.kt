@@ -83,15 +83,21 @@ class AgentAccess(
                     val target = (args["profile"] as? JsonPrimitive)?.content ?: grant.profileId
                     val name = before.profiles.find { it.id == target }?.name
                     val label = if (name == null) action else "$action ($name)"
-                    val line = if (result["ok"] != JsonPrimitive(true)) "Denied or failed  $label"
-                    else if (command == "batch") {
-                        val counts = args.entries.mapNotNull { (field, values) ->
-                            (values as? JsonArray)?.let { "${it.size} $field" }
-                        }
-                        "OK  $label  ${counts.joinToString()}"
-                    } else "OK  $label"
+                    val line =
+                        if (result["ok"] != JsonPrimitive(true)) "Denied or failed  $label"
+                        else if (command == "batch") {
+                            val counts =
+                                args.entries.mapNotNull { (field, values) ->
+                                    (values as? JsonArray)?.let { "${it.size} $field" }
+                                }
+                            "OK  $label  ${counts.joinToString()}"
+                        } else "OK  $label"
                     mutable.update { it.copy(activity = (listOf(line) + it.activity).take(30)) }
-                    if (grant.profileId != null && store.state.value.profiles.none { it.id == grant.profileId }) stop()
+                    if (
+                        grant.profileId != null &&
+                            store.state.value.profiles.none { it.id == grant.profileId }
+                    )
+                        stop()
                 }
             }
             return result
@@ -149,8 +155,12 @@ class AgentAccess(
                             synchronized(this@AgentAccess) {
                                 if (current !== session) return@launch
                                 val remaining = session.remaining()
-                                if (remaining <= 0 || (profileId != null &&
-                                        store.state.value.profiles.none { it.id == profileId })) stop()
+                                if (
+                                    remaining <= 0 ||
+                                        (profileId != null &&
+                                            store.state.value.profiles.none { it.id == profileId })
+                                )
+                                    stop()
                                 else
                                     mutable.update {
                                         it.copy(remainingSeconds = (remaining + 999) / 1000)
@@ -187,10 +197,14 @@ private fun instructions(until: Long): String {
     val shell = if (windows) "PowerShell" else "a shell"
     fun quote(value: String) = "'" + value.replace("'", if (windows) "''" else "'\\''") + "'"
     val process = ProcessHandle.current().info().command().orElse("java")
-    val packaged = System.getProperty("jpackage.app-path")
-        ?: process.takeIf { Path.of(it).fileName.toString().lowercase() in setOf("nomad", "nomad.exe") }
-    val launcher = packaged?.let(::quote)
-        ?: "${quote(process)} -cp ${quote(System.getProperty("java.class.path"))} nomad.app.MainKt"
+    val packaged =
+        System.getProperty("jpackage.app-path")
+            ?: process.takeIf {
+                Path.of(it).fileName.toString().lowercase() in setOf("nomad", "nomad.exe")
+            }
+    val launcher =
+        packaged?.let(::quote)
+            ?: "${quote(process)} -cp ${quote(System.getProperty("java.class.path"))} nomad.app.MainKt"
     val app = if (windows) "& $launcher" else launcher
     val pipe = if (windows) " | Out-String" else ""
     return """

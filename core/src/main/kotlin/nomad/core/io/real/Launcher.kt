@@ -10,19 +10,15 @@ import nomad.core.io.*
 import nomad.core.model.*
 
 internal fun isGameExecutableName(name: String): Boolean =
-    name.equals(WINDOWS_GAME_EXE, true) ||
-        name == "NuclearOption" ||
-        name == LINUX_GAME_EXE
+    name.equals(WINDOWS_GAME_EXE, true) || name == "NuclearOption" || name == LINUX_GAME_EXE
 
 private fun isGameProcess(p: ProcessHandle): Boolean =
     p.info().command().orElse("").substringAfterLast('/').substringAfterLast('\\').let {
         isGameExecutableName(it) ||
             p.info().arguments().orElse(emptyArray()).any { arg ->
-                arg.substringAfterLast('/')
-                    .substringAfterLast('\\')
-                    .let { base ->
-                        base.equals(WINDOWS_GAME_EXE, true) || base == LINUX_GAME_EXE
-                    }
+                arg.substringAfterLast('/').substringAfterLast('\\').let { base ->
+                    base.equals(WINDOWS_GAME_EXE, true) || base == LINUX_GAME_EXE
+                }
             }
     }
 
@@ -42,24 +38,36 @@ internal fun isGameToStop(command: String?, arguments: List<String>?): Boolean {
     val exe = command.orEmpty().substringAfterLast('/').substringAfterLast('\\')
     if (isGameExecutableName(exe)) return true
     return exe.startsWith("wine", true) &&
-        arguments?.firstOrNull()
-            ?.substringAfterLast('/')?.substringAfterLast('\\')
+        arguments
+            ?.firstOrNull()
+            ?.substringAfterLast('/')
+            ?.substringAfterLast('\\')
             ?.equals(WINDOWS_GAME_EXE, true) == true
 }
 
 private fun isGameToStop(p: ProcessHandle): Boolean =
     p.info().let { isGameToStop(it.command().orElse(null), it.arguments().orElse(null)?.asList()) }
 
-private fun gameProcesses() = ProcessHandle.allProcesses().use { all -> all.filter { isGameToStop(it) }.toList() }
+private fun gameProcesses() =
+    ProcessHandle.allProcesses().use { all -> all.filter { isGameToStop(it) }.toList() }
 
-internal suspend fun stopGameProcesses(extra: ProcessHandle? = null, graceMs: Long = 10_000): Boolean =
-    stopTargets((gameProcesses() + listOfNotNull(extra)).distinctBy { it.pid() }.filter { it.isAlive }, graceMs)
+internal suspend fun stopGameProcesses(
+    extra: ProcessHandle? = null,
+    graceMs: Long = 10_000,
+): Boolean =
+    stopTargets(
+        (gameProcesses() + listOfNotNull(extra)).distinctBy { it.pid() }.filter { it.isAlive },
+        graceMs,
+    )
 
 private suspend fun stopTargets(targets: List<ProcessHandle>, graceMs: Long): Boolean =
     withContext(Dispatchers.IO) {
         val windows = System.getProperty("os.name").startsWith("Windows")
         targets.forEach { p ->
-            if (windows) runCatching { ProcessBuilder("taskkill", "/PID", p.pid().toString()).start().waitFor() }
+            if (windows)
+                runCatching {
+                    ProcessBuilder("taskkill", "/PID", p.pid().toString()).start().waitFor()
+                }
             else p.destroy()
         }
         withTimeoutOrNull(graceMs) { while (targets.any { it.isAlive }) delay(250) }
@@ -79,9 +87,7 @@ private fun steamLibraries(steam: Path): List<Path> {
             )
             .firstOrNull { it.isRegularFile() }
     val libs =
-        vdf?.let {
-                runCatching { it.readText() }.getOrNull()
-            }
+        vdf?.let { runCatching { it.readText() }.getOrNull() }
             ?.let {
                 Regex("\"path\"\\s+\"(.+?)\"")
                     .findAll(it)
@@ -92,7 +98,9 @@ private fun steamLibraries(steam: Path): List<Path> {
     return libs.distinctBy(::canonicalKey)
 }
 
-internal fun defaultLinuxSteamRoots(userHome: String = System.getProperty("user.home")): List<Path> =
+internal fun defaultLinuxSteamRoots(
+    userHome: String = System.getProperty("user.home")
+): List<Path> =
     listOf(
         Path.of(userHome, ".steam/steam"),
         Path.of(userHome, ".local/share/Steam"),
@@ -261,8 +269,9 @@ class RealGameLauncher(
     /** A scoped stop may only reach the process observed for that launch. */
     internal suspend fun stopForAgent(profile: String?, checkAccess: () -> Unit): Boolean {
         val observed = observedGame
-        val process = if (profile == null) gameProcesses().singleOrNull() else
-            observed?.takeIf { it.first == profile }?.second
+        val process =
+            if (profile == null) gameProcesses().singleOrNull()
+            else observed?.takeIf { it.first == profile }?.second
         if (process == null || !process.isAlive || !running.value) return false
         checkAccess()
         return stopTargets(listOf(process), 10_000)
@@ -354,9 +363,11 @@ class RealGameLauncher(
                                 if (!seen) delay(500)
                             }
                             if (seen) {
-                                val process = if (fakeCommand != null) launched?.toHandle()
+                                val process =
+                                    if (fakeCommand != null) launched?.toHandle()
                                     else gameProcesses().singleOrNull()
-                                if (!withoutMods && process != null) observedGame = state.profileId to process
+                                if (!withoutMods && process != null)
+                                    observedGame = state.profileId to process
                                 flow.value = true
                             }
                             if (seen)

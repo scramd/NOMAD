@@ -135,7 +135,11 @@ class AgentBatchTest {
         val second = home.resolve("new").createDirectory().resolve(first.name)
         Files.move(first, second)
         dll("sample.dll", 2)
-        val ids = agentBatch("test", AgentBatch(imports = listOf(first.request(), second.request(false)))) {}
+        val ids =
+            agentBatch(
+                "test",
+                AgentBatch(imports = listOf(first.request(), second.request(false))),
+            ) {}
         assertEquals(2, ids.distinct().size)
         val grant = Grant(null, setOf(Permission.SWITCH, Permission.UNINSTALL), Long.MAX_VALUE)
         suspend fun switchTo(id: String) {
@@ -165,7 +169,9 @@ class AgentBatchTest {
         assertFalse(io.launcher.running.value)
         dispatch(this, grant, "launch", args) {}
         assertTrue(io.launcher.running.value)
-        kotlinx.coroutines.withTimeout(5000) { while (!state.value.gameRunning) kotlinx.coroutines.delay(10) }
+        kotlinx.coroutines.withTimeout(5000) {
+            while (!state.value.gameRunning) kotlinx.coroutines.delay(10)
+        }
         // A launcher without confirmed profile attribution needs all-profile permission.
         assertFailsWith<AgentError> { dispatch(this, grant, "stop-game", args) {} }
         assertTrue(io.launcher.running.value)

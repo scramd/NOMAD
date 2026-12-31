@@ -16,7 +16,16 @@ class ProfileNamesTest {
 
     @Test
     fun uniqueNamesCountUpAndIgnoreCase() {
-        val s = Demo.state().copy(profiles = listOf(Profile("default", "Default"), Profile("a", "Squad"), Profile("b", "Squad (2)")))
+        val s =
+            Demo.state()
+                .copy(
+                    profiles =
+                        listOf(
+                            Profile("default", "Default"),
+                            Profile("a", "Squad"),
+                            Profile("b", "Squad (2)"),
+                        )
+                )
         assertEquals("Solo", uniqueProfileName(s, " Solo "))
         assertEquals("squad (3)", uniqueProfileName(s, "squad"))
         assertEquals("Default (2)", uniqueProfileName(s, "Default"))

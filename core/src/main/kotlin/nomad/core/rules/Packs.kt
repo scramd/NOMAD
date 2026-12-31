@@ -13,11 +13,17 @@ data class ImportRow(
     val defaultOn: Boolean = true,
     /** The pack's version, when the registry no longer has it and no stored copy exists. */
     val goneVersion: String? = null,
-    /** With [goneVersion]: the registry has the version, but in an archive format NOMAD cannot install. */
+    /**
+     * With [goneVersion]: the registry has the version, but in an archive format NOMAD cannot
+     * install.
+     */
     val archive: Boolean = false,
 )
 
-/** [target] is the profile that ADD puts the mods in; NEW compares with it too, for the versions you have. */
+/**
+ * [target] is the profile that ADD puts the mods in; NEW compares with it too, for the versions you
+ * have.
+ */
 fun importRows(
     s: AppState,
     pack: Pack,
@@ -48,9 +54,27 @@ fun importRows(
                 s.mod(i.id).versions.find { it.version == i.version }?.unavailableReason != null
         if (archive)
             return@map if (have != null)
-                ImportRow(PackKind.SAME, i.id, have, have, "pack uses ${i.version}, which NOMAD cannot install; you keep $have", goneVersion = i.version, archive = true)
-            else ImportRow(PackKind.UNAVAILABLE, i.id, i.version, null, "Version ${i.version} cannot be installed", goneVersion = i.version, archive = true)
-        // The registry no longer lists the pack's version and no stored copy exists, so it cannot be installed.
+                ImportRow(
+                    PackKind.SAME,
+                    i.id,
+                    have,
+                    have,
+                    "pack uses ${i.version}, which NOMAD cannot install; you keep $have",
+                    goneVersion = i.version,
+                    archive = true,
+                )
+            else
+                ImportRow(
+                    PackKind.UNAVAILABLE,
+                    i.id,
+                    i.version,
+                    null,
+                    "Version ${i.version} cannot be installed",
+                    goneVersion = i.version,
+                    archive = true,
+                )
+        // The registry no longer lists the pack's version and no stored copy exists, so it cannot
+        // be installed.
         // A mod you have then keeps your version; one you do not have is skipped.
         if (
             i.version != null &&
@@ -60,8 +84,23 @@ fun importRows(
                 i.version !in s.installed[i.id]?.versions.orEmpty()
         )
             return@map if (have != null)
-                ImportRow(PackKind.SAME, i.id, have, have, "pack uses ${i.version}, not in the registry; you keep $have", goneVersion = i.version)
-            else ImportRow(PackKind.UNAVAILABLE, i.id, i.version, null, "Version ${i.version} is not in the registry", goneVersion = i.version)
+                ImportRow(
+                    PackKind.SAME,
+                    i.id,
+                    have,
+                    have,
+                    "pack uses ${i.version}, not in the registry; you keep $have",
+                    goneVersion = i.version,
+                )
+            else
+                ImportRow(
+                    PackKind.UNAVAILABLE,
+                    i.id,
+                    i.version,
+                    null,
+                    "Version ${i.version} is not in the registry",
+                    goneVersion = i.version,
+                )
         val k =
             when {
                 i.id !in s.catalog.map { it.id } -> PackKind.UNAVAILABLE
@@ -74,7 +113,9 @@ fun importRows(
             }
         val text =
             when (k) {
-                PackKind.UNAVAILABLE -> if (i.id in s.catalog.map { it.id }) "No version in the pack" else "Not in the registry"
+                PackKind.UNAVAILABLE ->
+                    if (i.id in s.catalog.map { it.id }) "No version in the pack"
+                    else "Not in the registry"
                 PackKind.ADD -> s.mod(i.id).installable?.sizeKb?.let(::size).orEmpty()
                 PackKind.SAME -> "you have it"
                 PackKind.UP -> "$have to ${i.version}"

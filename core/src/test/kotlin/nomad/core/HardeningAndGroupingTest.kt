@@ -41,9 +41,7 @@ class HardeningAndGroupingTest {
         val mod2Attempts = AtomicInteger(0)
         val goneAttempts = AtomicInteger(0)
         val client =
-            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
-                expectSuccess = true
-            }
+            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { expectSuccess = true }
         try {
             server.createContext("/mod.zip") { ex ->
                 val count = modAttempts.incrementAndGet()
@@ -94,10 +92,7 @@ class HardeningAndGroupingTest {
             val ver2 = ModVersion("1.0.0", downloadUrl = "http://127.0.0.1:$port/mod2.zip")
 
             val (meta1, meta2) =
-                listOf(
-                        async { source.metadata(mod1, ver1) },
-                        async { source.metadata(mod2, ver2) },
-                    )
+                listOf(async { source.metadata(mod1, ver1) }, async { source.metadata(mod2, ver2) })
                     .awaitAll()
 
             assertEquals(2, modAttempts.get())
@@ -105,7 +100,10 @@ class HardeningAndGroupingTest {
             assertEquals(4L, meta1.sizeKb)
             assertNotNull(meta1.dateMillis)
             assertEquals(8L, meta2.sizeKb)
-            assertTrue(waited.sum() >= 5_000L, "Expected shared host cooldown wait >= 5000ms, got $waited")
+            assertTrue(
+                waited.sum() >= 5_000L,
+                "Expected shared host cooldown wait >= 5000ms, got $waited",
+            )
 
             // 404 is cached negatively: a second metadata call does not hit the server again.
             val goneMod = CatalogMod("gone", "Gone")
@@ -137,7 +135,10 @@ class HardeningAndGroupingTest {
                     ModVersion("1.0.0", downloadUrl = "http://127.0.0.1:$port/other-same-host.zip"),
                 )
             assertNull(otherMeta.sizeKb)
-            assertTrue(waited.isEmpty(), "Expected no inline sleep for >30s host cooldown, got $waited")
+            assertTrue(
+                waited.isEmpty(),
+                "Expected no inline sleep for >30s host cooldown, got $waited",
+            )
             source.shutdown()
         } finally {
             client.close()
@@ -178,9 +179,27 @@ class HardeningAndGroupingTest {
                 catalog = listOf(m1, m2, m3),
                 installed =
                     mapOf(
-                        "m1" to InstalledMod("m1", ModSource.REGISTRY, versions = setOf("1.0.0"), defaultVersion = "1.0.0"),
-                        "m2" to InstalledMod("m2", ModSource.REGISTRY, versions = setOf("1.0.0"), defaultVersion = "1.0.0"),
-                        "m3" to InstalledMod("m3", ModSource.LOCAL, versions = setOf("1.0.0"), defaultVersion = "1.0.0"),
+                        "m1" to
+                            InstalledMod(
+                                "m1",
+                                ModSource.REGISTRY,
+                                versions = setOf("1.0.0"),
+                                defaultVersion = "1.0.0",
+                            ),
+                        "m2" to
+                            InstalledMod(
+                                "m2",
+                                ModSource.REGISTRY,
+                                versions = setOf("1.0.0"),
+                                defaultVersion = "1.0.0",
+                            ),
+                        "m3" to
+                            InstalledMod(
+                                "m3",
+                                ModSource.LOCAL,
+                                versions = setOf("1.0.0"),
+                                defaultVersion = "1.0.0",
+                            ),
                     ),
                 game = GameInfo(version = "0.35.0"),
             )

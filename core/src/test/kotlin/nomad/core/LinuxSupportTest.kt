@@ -36,7 +36,10 @@ class LinuxSupportTest {
                 zip.closeEntry()
             }
             entry(".doorstop_version", "4.0.0".toByteArray())
-            entry("libdoorstop.so", byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))
+            entry(
+                "libdoorstop.so",
+                byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()),
+            )
             entry("run_bepinex.sh", sampleRunBepInEx.toByteArray(RunBepInExScript.charset))
             entry("BepInEx/core/BepInEx.dll", "5.4.23.4".toByteArray(Charsets.UTF_16LE))
         }
@@ -58,10 +61,7 @@ class LinuxSupportTest {
 
             val winOnly = dir.resolve("win").createDirectories()
             winOnly.resolve("NuclearOption.exe").writeText("")
-            assertEquals(
-                "NuclearOption.exe" to GamePlatform.WINDOWS,
-                detectGameExecutable(winOnly),
-            )
+            assertEquals("NuclearOption.exe" to GamePlatform.WINDOWS, detectGameExecutable(winOnly))
 
             val both = dir.resolve("both").createDirectories()
             val winExe = both.resolve("NuclearOption.exe").also { it.writeText("") }
@@ -117,7 +117,9 @@ class LinuxSupportTest {
             customDir.resolve("NuclearOption.x86_64").writeText("")
             val explicit =
                 findGameFolder(
-                    SettingsValues(general = mapOf("gamePath" to JsonPrimitive(customDir.toString()))),
+                    SettingsValues(
+                        general = mapOf("gamePath" to JsonPrimitive(customDir.toString()))
+                    ),
                     osName = "Linux",
                     linuxSteamRoots = listOf(steamRoot),
                 )
@@ -186,7 +188,11 @@ class LinuxSupportTest {
                         requestedUrl = version.downloadUrl
                         requestedHash = version.hash
                         val copy = Files.createTempFile(root, "dl-", ".zip")
-                        Files.copy(loaderZip, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        Files.copy(
+                            loaderZip,
+                            copy,
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        )
                         return DownloadedFile(copy.toString()) { Files.deleteIfExists(copy) }
                     }
                 }
@@ -214,7 +220,12 @@ class LinuxSupportTest {
             assertTrue(game.resolve("libdoorstop.so").isRegularFile())
             assertTrue(game.resolve("run_bepinex.sh").isRegularFile())
             assertTrue(game.resolve("BepInEx/core/BepInEx.dll").isRegularFile())
-            if (Files.getFileAttributeView(game.resolve("run_bepinex.sh"), PosixFileAttributeView::class.java) != null) {
+            if (
+                Files.getFileAttributeView(
+                    game.resolve("run_bepinex.sh"),
+                    PosixFileAttributeView::class.java,
+                ) != null
+            ) {
                 val perms = Files.getPosixFilePermissions(game.resolve("run_bepinex.sh"))
                 assertTrue(PosixFilePermission.OWNER_EXECUTE in perms)
             }
@@ -250,7 +261,8 @@ class LinuxSupportTest {
             assertFalse(game.resolve("run_bepinex.sh").exists())
             assertFalse(game.resolve("BepInEx/core/BepInEx.dll").exists())
 
-            // Repair re-enables an unowned (adopted) Linux BepInEx install whose run_bepinex.sh is disabled.
+            // Repair re-enables an unowned (adopted) Linux BepInEx install whose run_bepinex.sh is
+            // disabled.
             val adoptedGame = root.resolve("adopted-game").createDirectories()
             adoptedGame.resolve("NuclearOption.x86_64").writeText("")
             adoptedGame.resolve("BepInEx/core").createDirectories()

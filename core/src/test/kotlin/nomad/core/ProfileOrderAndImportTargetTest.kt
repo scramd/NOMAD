@@ -19,7 +19,10 @@ class ProfileOrderAndImportTargetTest {
         val last = initial.profiles.last().id
         store.moveProfile(last, 0)
         assertEquals(last, store.state.value.profiles.first().id)
-        assertEquals(initial.profiles.map { it.id }.toSet(), store.state.value.profiles.map { it.id }.toSet())
+        assertEquals(
+            initial.profiles.map { it.id }.toSet(),
+            store.state.value.profiles.map { it.id }.toSet(),
+        )
         assertEquals(initial.profileId, store.state.value.profileId)
         // Past the end goes to the end.
         store.moveProfile(last, 99)
@@ -39,7 +42,10 @@ class ProfileOrderAndImportTargetTest {
         // Its mods stay the player's: an address alone does not lock any version.
         assertTrue(set!!.mods.isEmpty())
         store.setPackAddress(plain.id, "https://example.com/b.nommpack")
-        assertEquals("https://example.com/b.nommpack", store.state.value.profile(plain.id).pack?.followAddress)
+        assertEquals(
+            "https://example.com/b.nommpack",
+            store.state.value.profile(plain.id).pack?.followAddress,
+        )
         store.setPackAddress(plain.id, " ")
         assertNull(store.state.value.profile(plain.id).pack?.followAddress)
         assertFalse(followsPack(store.state.value.profile(plain.id)))
@@ -51,7 +57,13 @@ class ProfileOrderAndImportTargetTest {
         val initial = Demo.state()
         val other = initial.profiles.first { it.id != initial.profileId }.id
         val owned = initial.installed.keys.first { !isOn(initial, it, other) }
-        val pack = Pack("Into other", "", "1", listOf(PackItem(PackKind.VER, owned, verOf(initial, owned, other))))
+        val pack =
+            Pack(
+                "Into other",
+                "",
+                "1",
+                listOf(PackItem(PackKind.VER, owned, verOf(initial, owned, other))),
+            )
         val rows = importRows(initial, pack, ImportMode.ADD, other)
         assertEquals(PackKind.SAME, rows.single().kind)
         val inUseBefore = isOn(initial, owned)
@@ -72,16 +84,31 @@ class ProfileOrderAndImportTargetTest {
         val s =
             initial.copy(
                 downloads =
-                    listOf(Download(fresh.id, DownloadKind.INSTALL, initial.profileId, fresh.installable!!.version))
+                    listOf(
+                        Download(
+                            fresh.id,
+                            DownloadKind.INSTALL,
+                            initial.profileId,
+                            fresh.installable!!.version,
+                        )
+                    )
             )
         val pending = pendingInstalls(s)
         assertEquals(listOf(fresh.id), pending)
         // Not for another profile, and not once it failed.
         assertTrue(pendingInstalls(s, "nobody").isEmpty())
-        assertTrue(pendingInstalls(s.copy(downloads = s.downloads.map { it.copy(error = "x") })).isEmpty())
+        assertTrue(
+            pendingInstalls(s.copy(downloads = s.downloads.map { it.copy(error = "x") })).isEmpty()
+        )
         val list = libList(s, LibraryFilter(), pending)
         // Same order as once it is installed.
-        val installed = s.copy(installed = s.installed + (fresh.id to InstalledMod(fresh.id, versions = setOf("1"), defaultVersion = "1")))
+        val installed =
+            s.copy(
+                installed =
+                    s.installed +
+                        (fresh.id to
+                            InstalledMod(fresh.id, versions = setOf("1"), defaultVersion = "1"))
+            )
         assertEquals(libList(installed, LibraryFilter()), list)
         // A filter that a new mod cannot match leaves it out.
         assertFalse(fresh.id in libList(s, LibraryFilter(filter = "upd"), pending))
@@ -97,10 +124,18 @@ class ProfileOrderAndImportTargetTest {
                 catalog =
                     initial.catalog.map { m ->
                         if (m.id != fresh.id) m
-                        else m.copy(versions = m.versions.map { if (it.version == v) it.copy(fileName = "mod.rar") else it })
+                        else
+                            m.copy(
+                                versions =
+                                    m.versions.map {
+                                        if (it.version == v) it.copy(fileName = "mod.rar") else it
+                                    }
+                            )
                     }
             )
-        val row = importRows(s, Pack("Rar", "", "1", listOf(PackItem(PackKind.VER, fresh.id, v)))).single()
+        val row =
+            importRows(s, Pack("Rar", "", "1", listOf(PackItem(PackKind.VER, fresh.id, v))))
+                .single()
         assertEquals(PackKind.UNAVAILABLE, row.kind)
         assertTrue(row.archive)
     }
@@ -109,14 +144,29 @@ class ProfileOrderAndImportTargetTest {
     fun aDownloadThatWillBeOnSortsWithTheModsThatAreOn() {
         val initial = Demo.state()
         val fresh = initial.catalog.first { it.id !in initial.installed && it.installable != null }
-        val s = initial.copy(downloads = listOf(Download(fresh.id, DownloadKind.INSTALL, initial.profileId, fresh.installable!!.version)))
+        val s =
+            initial.copy(
+                downloads =
+                    listOf(
+                        Download(
+                            fresh.id,
+                            DownloadKind.INSTALL,
+                            initial.profileId,
+                            fresh.installable!!.version,
+                        )
+                    )
+            )
         val byOn = LibraryFilter(sort = LibrarySort.ON)
         val list = libList(s, byOn, listOf(fresh.id), setOf(fresh.id))
         val firstOff = list.indexOfFirst { it in s.installed && !isOn(s, it) }
         assertTrue(list.indexOf(fresh.id) < firstOff)
         // For another profile it is off here, so it is not in "On".
-        assertFalse(fresh.id in libList(s, LibraryFilter(filter = "on"), listOf(fresh.id), emptySet()))
-        assertTrue(fresh.id in libList(s, LibraryFilter(filter = "off"), listOf(fresh.id), emptySet()))
+        assertFalse(
+            fresh.id in libList(s, LibraryFilter(filter = "on"), listOf(fresh.id), emptySet())
+        )
+        assertTrue(
+            fresh.id in libList(s, LibraryFilter(filter = "off"), listOf(fresh.id), emptySet())
+        )
     }
 
     @Test

@@ -432,9 +432,7 @@ internal constructor(
         }
 
     override fun protect(ids: Set<String>) {
-        synchronized(undoUntil) {
-            ids.forEach { undoUntil[it] = undoClock() + 9000 }
-        }
+        synchronized(undoUntil) { ids.forEach { undoUntil[it] = undoClock() + 9000 } }
     }
 
     override suspend fun remove(ids: List<String>) =
@@ -497,10 +495,13 @@ internal constructor(
     private suspend fun treeBytes(root: Path, vararg options: LinkOption): Long {
         val scan = currentCoroutineContext().job
         return Files.walk(root).use { files ->
-            files.filter {
-                scan.ensureActive()
-                it.isRegularFile(*options)
-            }.mapToLong { it.fileSize() }.sum()
+            files
+                .filter {
+                    scan.ensureActive()
+                    it.isRegularFile(*options)
+                }
+                .mapToLong { it.fileSize() }
+                .sum()
         }
     }
 
@@ -512,13 +513,17 @@ internal constructor(
             mutex.withLock {
                 // Measure the canonical payloads only. Applied copies in the game folder can
                 // contain another mod's add-on directory and would count the same content twice.
-                state.installed.values.associate { mod ->
-                    ensureActive()
-                    mod.id to installedPayloadVersions(mod, state.profiles).sumOf { v ->
-                        val root = version(mod.id, v)
-                        if (!root.isDirectory()) 0L else treeBytes(root, LinkOption.NOFOLLOW_LINKS)
+                state.installed.values
+                    .associate { mod ->
+                        ensureActive()
+                        mod.id to
+                            installedPayloadVersions(mod, state.profiles).sumOf { v ->
+                                val root = version(mod.id, v)
+                                if (!root.isDirectory()) 0L
+                                else treeBytes(root, LinkOption.NOFOLLOW_LINKS)
+                            }
                     }
-                }.filterValues { it > 0L }
+                    .filterValues { it > 0L }
             }
         }
 
@@ -697,8 +702,7 @@ internal constructor(
                 val state = current()
                 unused(state).forEach { path ->
                     synchronized(undoUntil) {
-                        if ((undoUntil[path.parent.name] ?: 0) < undoClock())
-                            deleteTree(path)
+                        if ((undoUntil[path.parent.name] ?: 0) < undoClock()) deleteTree(path)
                     }
                 }
                 // Recompute after retention: a payload just deleted cannot protect recovery.

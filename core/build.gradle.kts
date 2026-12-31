@@ -47,6 +47,7 @@ tasks.register<JavaExec>("realRegistryCheck") {
 apply(plugin = "com.diffplug.spotless")
 
 configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+    lineEndings = com.diffplug.spotless.LineEnding.UNIX
     kotlin {
         target("src/**/*.kt")
         ktfmt("0.58").kotlinlangStyle()

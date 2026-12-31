@@ -27,9 +27,7 @@ internal fun expireDownloads(home: Path) {
             .filter { cacheEntry.matches(it.name) }
             .map { it.nameWithoutExtension }
             .distinct()
-            .forEach { key ->
-                runCatching { Partial(folder, key).expire(cutoff) }
-            }
+            .forEach { key -> runCatching { Partial(folder, key).expire(cutoff) } }
     }
 }
 
@@ -163,12 +161,13 @@ private suspend fun HttpClient.requestFile(
                 var received = resume?.offset ?: 0L
                 var lastPercent = -2
                 val mode = if (resume != null) APPEND else CREATE_NEW
-                val output = try {
-                    Files.newOutputStream(path, mode, WRITE, LinkOption.NOFOLLOW_LINKS)
-                } catch (e: IOException) {
-                    disableCache()
-                    throw e
-                }
+                val output =
+                    try {
+                        Files.newOutputStream(path, mode, WRITE, LinkOption.NOFOLLOW_LINKS)
+                    } catch (e: IOException) {
+                        disableCache()
+                        throw e
+                    }
                 output.use { out ->
                     val buffer = ByteArray(65536)
                     while (true) {

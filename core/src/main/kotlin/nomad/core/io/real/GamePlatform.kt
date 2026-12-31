@@ -28,10 +28,8 @@ fun detectGameExecutable(
     osName: String = System.getProperty("os.name"),
 ): Pair<String, GamePlatform>? {
     if (!folder.isDirectory()) return null
-    val hasWin =
-        runCatching { safe(folder, WINDOWS_GAME_EXE).isRegularFile() }.getOrDefault(false)
-    val hasLinux =
-        runCatching { safe(folder, LINUX_GAME_EXE).isRegularFile() }.getOrDefault(false)
+    val hasWin = runCatching { safe(folder, WINDOWS_GAME_EXE).isRegularFile() }.getOrDefault(false)
+    val hasLinux = runCatching { safe(folder, LINUX_GAME_EXE).isRegularFile() }.getOrDefault(false)
     return when {
         hasWin && !hasLinux -> WINDOWS_GAME_EXE to GamePlatform.WINDOWS
         hasLinux && !hasWin -> LINUX_GAME_EXE to GamePlatform.LINUX_NATIVE
@@ -98,7 +96,10 @@ internal object RunBepInExScript {
             lines.firstNotNullOfOrNull { line ->
                 val trimmed = line.text.trimStart()
                 if (trimmed.startsWith('#')) null
-                else targetRegex.matchEntire(line.text)?.groupValues?.get(2)?.takeIf { it.isNotEmpty() }
+                else
+                    targetRegex.matchEntire(line.text)?.groupValues?.get(2)?.takeIf {
+                        it.isNotEmpty()
+                    }
             }
 
         val healthy: Boolean
@@ -107,7 +108,8 @@ internal object RunBepInExScript {
         val explicitlyDisabled: Boolean
             get() {
                 val at = enabledIndex() ?: return false
-                val v = enabledRegex.matchEntire(lines[at].text)?.groupValues?.get(3) ?: return false
+                val v =
+                    enabledRegex.matchEntire(lines[at].text)?.groupValues?.get(3) ?: return false
                 return v == "0" || v.equals("false", true)
             }
 

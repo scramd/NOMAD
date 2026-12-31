@@ -11,8 +11,8 @@ private fun lines(v: SettingsValues, key: String) =
 
 /**
  * "sources" holds the registries NOMAD reads (RealRuntime reads it). "sourcesOff" holds added
- * registries that are turned off, so that they stay in the list and can be turned on again.
- * NOMNOM is always listed first.
+ * registries that are turned off, so that they stay in the list and can be turned on again. NOMNOM
+ * is always listed first.
  */
 fun registrySources(v: SettingsValues): List<RegistrySource> {
     val on = lines(v, "sources") ?: listOf(DEFAULT_REGISTRY)
@@ -21,8 +21,8 @@ fun registrySources(v: SettingsValues): List<RegistrySource> {
 }
 
 /**
- * The new values of "sources" and "sourcesOff" after [address] is turned on or off, or removed
- * from the list ([on] is null). NOMNOM cannot be removed; it only turns off.
+ * The new values of "sources" and "sourcesOff" after [address] is turned on or off, or removed from
+ * the list ([on] is null). NOMNOM cannot be removed; it only turns off.
  */
 fun changeRegistry(v: SettingsValues, address: String, on: Boolean?): Pair<String, String> {
     val list = registrySources(v).toMutableList()

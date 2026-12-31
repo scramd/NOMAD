@@ -33,17 +33,21 @@ class ModRelationsTest {
     @Test
     fun selectedVersionIncludesItsAddonParentAndUnlistedConflicts() {
         val id = "harrier-kai"
-        val selected = ModVersion(
-            version = state.installed.getValue(id).defaultVersion,
-            dependencies = emptyList(),
-            extends = PackageReference("blueprinter"),
-            incompatibilities = listOf(PackageReference("unlisted")),
-        )
-        val changed = state.copy(
-            catalog = state.catalog.map {
-                if (it.id == id) it.copy(versions = listOf(ModVersion("999.0"), selected)) else it
-            }
-        )
+        val selected =
+            ModVersion(
+                version = state.installed.getValue(id).defaultVersion,
+                dependencies = emptyList(),
+                extends = PackageReference("blueprinter"),
+                incompatibilities = listOf(PackageReference("unlisted")),
+            )
+        val changed =
+            state.copy(
+                catalog =
+                    state.catalog.map {
+                        if (it.id == id) it.copy(versions = listOf(ModVersion("999.0"), selected))
+                        else it
+                    }
+            )
         assertEquals(listOf("blueprinter"), changed.directDependencies(id))
         assertTrue(id in changed.modRelations("blueprinter").getValue(Relation.NeededBy))
         assertEquals(listOf("unlisted"), changed.modRelations(id)[Relation.Conflicts])

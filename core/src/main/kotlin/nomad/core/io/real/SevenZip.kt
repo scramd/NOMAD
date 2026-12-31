@@ -13,9 +13,9 @@ import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 private val sevenZipLoad = Any()
 
 /**
- * Loads the native library once, one caller at a time. The library's own first-use loading is
- * not safe for two archives opened together (an install beside a background check), and after
- * one failure, for example a full temporary folder, it does not try again by itself.
+ * Loads the native library once, one caller at a time. The library's own first-use loading is not
+ * safe for two archives opened together (an install beside a background check), and after one
+ * failure, for example a full temporary folder, it does not try again by itself.
  */
 private fun loadSevenZip() =
     synchronized(sevenZipLoad) {

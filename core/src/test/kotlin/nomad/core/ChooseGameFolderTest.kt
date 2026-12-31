@@ -12,9 +12,10 @@ import nomad.core.store.AppStore
 class ChooseGameFolderTest {
     private fun store(found: Int): AppStore {
         val demo = Demo.io()
-        val game = object : GameFolder by demo.gameFolder {
-            override suspend fun modsToTakeOver(folder: String) = found
-        }
+        val game =
+            object : GameFolder by demo.gameFolder {
+                override suspend fun modsToTakeOver(folder: String) = found
+            }
         return AppStore(Demo.state(), demo.copy(gameFolder = game))
     }
 
@@ -65,7 +66,9 @@ class ChooseGameFolderTest {
         try {
             a.chooseGameFolder(dir.toString())
             withTimeout(5000) {
-                while (a.state.value.settings.general["gamePath"]?.content != dir.toString()) delay(10)
+                while (a.state.value.settings.general["gamePath"]?.content != dir.toString()) delay(
+                    10
+                )
             }
             delay(100)
             assertTrue(a.state.value.toasts.none { it.action == "Take over" })

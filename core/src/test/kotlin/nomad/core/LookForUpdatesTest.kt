@@ -17,7 +17,9 @@ class LookForUpdatesTest {
                 s.copy(
                     profiles =
                         s.profiles.map {
-                            if (it.id == "friday") it.copy(pack = it.pack!!.copy(nextVersion = null)) else it
+                            if (it.id == "friday")
+                                it.copy(pack = it.pack!!.copy(nextVersion = null))
+                            else it
                         }
                 )
             }
@@ -26,7 +28,13 @@ class LookForUpdatesTest {
             object : PackSource {
                 override suspend fun following(info: PackInfo): Pack {
                     reads++
-                    return Pack("Friday squad", info.by, "1.4", emptyList(), followAddress = info.followAddress)
+                    return Pack(
+                        "Friday squad",
+                        info.by,
+                        "1.4",
+                        emptyList(),
+                        followAddress = info.followAddress,
+                    )
                 }
             }
         val a = AppStore(seed, Demo.io().copy(packSource = source), backgroundScope)

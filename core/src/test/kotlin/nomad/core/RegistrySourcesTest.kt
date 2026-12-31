@@ -18,17 +18,31 @@ class RegistrySourcesTest {
         )
 
     private fun SettingsValues.apply(change: Pair<String, String>) =
-        copy(general = general + ("sources" to JsonPrimitive(change.first)) + ("sourcesOff" to JsonPrimitive(change.second)))
+        copy(
+            general =
+                general +
+                    ("sources" to JsonPrimitive(change.first)) +
+                    ("sourcesOff" to JsonPrimitive(change.second))
+        )
 
     @Test
     fun anAddedRegistryTurnedOffStaysListedAndTurnsOnAgain() {
         var v = values("$DEFAULT_REGISTRY\n$other")
-        assertEquals(listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, true)), registrySources(v))
+        assertEquals(
+            listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, true)),
+            registrySources(v),
+        )
         v = v.apply(changeRegistry(v, other, false))
         assertEquals(DEFAULT_REGISTRY, v.general["sources"]?.content)
-        assertEquals(listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, false)), registrySources(v))
+        assertEquals(
+            listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, false)),
+            registrySources(v),
+        )
         v = v.apply(changeRegistry(v, other, true))
-        assertEquals(listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, true)), registrySources(v))
+        assertEquals(
+            listOf(RegistrySource(DEFAULT_REGISTRY, true), RegistrySource(other, true)),
+            registrySources(v),
+        )
         assertEquals("", v.general["sourcesOff"]?.content)
     }
 

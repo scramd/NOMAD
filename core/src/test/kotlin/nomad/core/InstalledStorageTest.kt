@@ -32,30 +32,34 @@ class InstalledStorageTest {
             file(game.resolve("BepInEx/plugins"), "parent/parent.dll", 7)
             file(game.resolve("BepInEx/plugins"), "parent/addons/child/aircraft.nobp", 13)
 
-            val state = AppState(
-                game = GameInfo(game.toString()),
-                profiles = listOf(Profile("default", "Default"), Profile("other", "Other")),
-                installed = listOf(
-                    InstalledMod(
-                        "parent",
-                        versions = setOf("1", "2", "cached"),
-                        defaultVersion = "1",
-                        profiles = mapOf(
-                            "default" to ProfileMod(true, "1"),
-                            "other" to ProfileMod(false, "2"),
-                            "removed-profile" to ProfileMod(true, "cached"),
-                        ),
-                    ),
-                    InstalledMod("child", versions = setOf("1"), defaultVersion = "1"),
-                    InstalledMod("absent", versions = setOf("1"), defaultVersion = "1"),
-                    InstalledMod(
-                        "missing",
-                        versions = setOf("1"),
-                        defaultVersion = "1",
-                        fileMissing = true,
-                    ),
-                ).associateBy { it.id },
-            )
+            val state =
+                AppState(
+                    game = GameInfo(game.toString()),
+                    profiles = listOf(Profile("default", "Default"), Profile("other", "Other")),
+                    installed =
+                        listOf(
+                                InstalledMod(
+                                    "parent",
+                                    versions = setOf("1", "2", "cached"),
+                                    defaultVersion = "1",
+                                    profiles =
+                                        mapOf(
+                                            "default" to ProfileMod(true, "1"),
+                                            "other" to ProfileMod(false, "2"),
+                                            "removed-profile" to ProfileMod(true, "cached"),
+                                        ),
+                                ),
+                                InstalledMod("child", versions = setOf("1"), defaultVersion = "1"),
+                                InstalledMod("absent", versions = setOf("1"), defaultVersion = "1"),
+                                InstalledMod(
+                                    "missing",
+                                    versions = setOf("1"),
+                                    defaultVersion = "1",
+                                    fileMissing = true,
+                                ),
+                            )
+                            .associateBy { it.id },
+                )
 
             // The store sees every payload, so the smaller totals below come from the references.
             assertEquals(331L, store.usedBytes())

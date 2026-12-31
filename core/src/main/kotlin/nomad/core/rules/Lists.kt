@@ -41,11 +41,7 @@ fun availableVersion(s: AppState, id: String) =
     }
 
 fun newerVersion(s: AppState, id: String, p: String = s.profileId): ModVersion? {
-    if (
-        id !in s.installed ||
-            s.installed[id]?.source == ModSource.LOCAL ||
-            packManaged(s, id, p)
-    )
+    if (id !in s.installed || s.installed[id]?.source == ModSource.LOCAL || packManaged(s, id, p))
         return null
     val available = availableVersion(s, id) ?: return null
     return available.takeIf { compareVersions(it.version, verOf(s, id, p).orEmpty()) > 0 }
@@ -178,7 +174,12 @@ data class BrowseFilter(
 data class BrowseRow(val mod: CatalogMod, val match: ModMatch, val action: ModAction? = null)
 
 fun browseFiltered(b: BrowseFilter) =
-    b.query.isNotBlank() || b.tags.isNotEmpty() || b.hideTags.isNotEmpty() || b.type != "all" || b.have != "all" || b.fits
+    b.query.isNotBlank() ||
+        b.tags.isNotEmpty() ||
+        b.hideTags.isNotEmpty() ||
+        b.type != "all" ||
+        b.have != "all" ||
+        b.fits
 
 fun browseList(
     s: AppState,
@@ -312,8 +313,9 @@ fun libCounts(s: AppState) =
     )
 
 /**
- * Mods that download for profile [p] (null: any profile) and are not in the Library yet. The Library
- * shows them as placeholders in the place they get, so the list does not jump when they arrive.
+ * Mods that download for profile [p] (null: any profile) and are not in the Library yet. The
+ * Library shows them as placeholders in the place they get, so the list does not jump when they
+ * arrive.
  */
 fun pendingInstalls(s: AppState, p: String? = s.profileId): List<String> =
     s.downloads
@@ -340,27 +342,29 @@ fun libList(
     fun on(id: String) = isOn(s, id) || id in pendingHere
     val waiting =
         when (l.filter) {
-                "all" -> pending
-                "on" -> pending.filter { it in pendingHere }
-                "off" -> pending.filter { it !in pendingHere }
-                else -> emptyList()
-            }
-            .filter { it !in s.installed && (l.query.isBlank() || fuzzy(l.query.trim(), s.mod(it).name) != null) }
-    val ids =
-        waiting + s.installed.keys.filter { id ->
-            when (l.filter) {
-                "on" -> isOn(s, id)
-                "off" -> !isOn(s, id)
-                "upd" -> hasUpdate(s, id)
-                "local" -> s.installed[id]?.source == ModSource.LOCAL
-                "prob" -> hasProblem(s, id)
-                else -> true
-            } && (l.query.isBlank() || fuzzy(l.query.trim(), s.mod(id).name) != null)
+            "all" -> pending
+            "on" -> pending.filter { it in pendingHere }
+            "off" -> pending.filter { it !in pendingHere }
+            else -> emptyList()
+        }.filter {
+            it !in s.installed &&
+                (l.query.isBlank() || fuzzy(l.query.trim(), s.mod(it).name) != null)
         }
+    val ids =
+        waiting +
+            s.installed.keys.filter { id ->
+                when (l.filter) {
+                    "on" -> isOn(s, id)
+                    "off" -> !isOn(s, id)
+                    "upd" -> hasUpdate(s, id)
+                    "local" -> s.installed[id]?.source == ModSource.LOCAL
+                    "prob" -> hasProblem(s, id)
+                    else -> true
+                } && (l.query.isBlank() || fuzzy(l.query.trim(), s.mod(id).name) != null)
+            }
     fun cmp(a: String, b: String): Int =
         when (l.sort) {
-            LibrarySort.SIZE ->
-                (librarySizeKb(s, a) ?: 0).compareTo(librarySizeKb(s, b) ?: 0)
+            LibrarySort.SIZE -> (librarySizeKb(s, a) ?: 0).compareTo(librarySizeKb(s, b) ?: 0)
             LibrarySort.UPD -> updOf(s, a).compareTo(updOf(s, b))
             LibrarySort.SOURCE -> sourceOf(s, a).compareTo(sourceOf(s, b))
             LibrarySort.ON -> (!on(a)).compareTo(!on(b))
@@ -374,11 +378,7 @@ fun libList(
 
 data class LibraryModGroup(val key: String, val label: String, val ids: List<String>)
 
-fun libGroups(
-    s: AppState,
-    ids: List<String>,
-    groupBy: LibraryGroup,
-): List<LibraryModGroup> {
+fun libGroups(s: AppState, ids: List<String>, groupBy: LibraryGroup): List<LibraryModGroup> {
     if (groupBy == LibraryGroup.NONE) return listOf(LibraryModGroup("all", "", ids))
     val currentGame = effectiveGameVersion(s)
     fun keyFor(id: String): String =
@@ -580,4 +580,5 @@ fun shortName(name: String, max: Int = 40): String =
 const val ADDRESS_ONLY_VERSION = "0"
 
 /** The profile follows an address, but no version of the pack has come into it yet. */
-fun addressOnly(p: Profile) = p.pack?.let { it.version == ADDRESS_ONLY_VERSION && it.mods.isEmpty() } == true
+fun addressOnly(p: Profile) =
+    p.pack?.let { it.version == ADDRESS_ONLY_VERSION && it.mods.isEmpty() } == true

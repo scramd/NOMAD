@@ -81,7 +81,11 @@ private val operations =
                 "Request a game launch with the active profile.",
             ),
         "stop-game" to
-            Command(STOP, """{"profile":"ID"}""", "Stop the game launched with this profile. An external launch requires All profiles."),
+            Command(
+                STOP,
+                """{"profile":"ID"}""",
+                "Stop the game launched with this profile. An external launch requires All profiles.",
+            ),
     )
 internal val commands = operations.keys + "batch"
 
@@ -107,16 +111,22 @@ private fun Grant.help() = success {
                 putJsonObject(name) {
                     put("example", Json.parseToJsonElement(spec.example))
                     if (spec.note.isNotEmpty()) put("description", spec.note)
-                    if (name == "set") putJsonObject("choices") {
-                        preferences.filter { profileId == null || it.ov || it.profileOnly }.forEach {
-                            putJsonObject(it.key) {
-                                put("scope", if (it.profileOnly || profileId != null) "profile"
-                                    else if (it.ov) "profile or global" else "global")
-                                if (it.type == "toggle") put("type", "boolean")
-                                else put("values", Json.encodeToJsonElement(it.options))
-                            }
+                    if (name == "set")
+                        putJsonObject("choices") {
+                            preferences
+                                .filter { profileId == null || it.ov || it.profileOnly }
+                                .forEach {
+                                    putJsonObject(it.key) {
+                                        put(
+                                            "scope",
+                                            if (it.profileOnly || profileId != null) "profile"
+                                            else if (it.ov) "profile or global" else "global",
+                                        )
+                                        if (it.type == "toggle") put("type", "boolean")
+                                        else put("values", Json.encodeToJsonElement(it.options))
+                                    }
+                                }
                         }
-                    }
                 }
         }
         if (permissions.any { it in modPermissions })
@@ -221,11 +231,23 @@ private fun catalog(s: AppState, query: String) = success {
 // Changing paths, command arguments, update policies or hiding profiles can bypass other grants.
 private val preferences =
     SETTINGS.filter {
-        it.key in setOf(
-            "console", "autoDeps", "warnOld", "newFrom", "ownSettings", "ownSettingsP",
-            "hideServer", "showServers", "theme", "density", "textSize", "motion",
-            "tileSkipNuclear", "startPage",
-        )
+        it.key in
+            setOf(
+                "console",
+                "autoDeps",
+                "warnOld",
+                "newFrom",
+                "ownSettings",
+                "ownSettingsP",
+                "hideServer",
+                "showServers",
+                "theme",
+                "density",
+                "textSize",
+                "motion",
+                "tileSkipNuclear",
+                "startPage",
+            )
     }
 
 private fun Grant.settings(
@@ -334,11 +356,11 @@ internal suspend fun dispatch(
         if (target != snapshot.profileId) deny("Requires the active profile.")
         val launcher = store.io.launcher
         checkAccess()
-        val stopped = if (launcher is nomad.core.io.real.RealGameLauncher)
-            launcher.stopForAgent(grant.profileId, checkAccess)
-        else grant.profileId == null && launcher.stop()
-        if (!stopped)
-            deny("The running game cannot be attributed to the authorized profile.")
+        val stopped =
+            if (launcher is nomad.core.io.real.RealGameLauncher)
+                launcher.stopForAgent(grant.profileId, checkAccess)
+            else grant.profileId == null && launcher.stop()
+        if (!stopped) deny("The running game cannot be attributed to the authorized profile.")
         return success()
     }
     checkIdle(snapshot, store)
@@ -359,47 +381,49 @@ internal suspend fun dispatch(
             return success()
         }
         "launch" -> {
-            if (grant.target(snapshot, args) != snapshot.profileId) deny("Requires the active profile.")
-            if (snapshot.game.folder == null || snapshot.game.folderMissing) deny("Check the game folder.")
+            if (grant.target(snapshot, args) != snapshot.profileId)
+                deny("Requires the active profile.")
+            if (snapshot.game.folder == null || snapshot.game.folderMissing)
+                deny("Check the game folder.")
             store.agentLaunch(snapshot, checkAccess)
             return success { put("requested", command) }
         }
     }
 
     return store.agentAction(checkAccess) {
-            val s = store.state.value
-            checkIdle(s, store)
-            fun target() = grant.target(s, args)
-            fun name() =
-                args.string("name").trim().also {
-                    if (it.length > 100 || it.any(Char::isISOControl)) deny("Invalid profile name.")
-                }
-            checkAccess()
-            when (command) {
-                "create" -> {
-                    if (grant.profileId != null) deny("Requires All profiles.")
-                    val id =
-                        store.newProfile(
-                            name(),
-                            copyCurrent = false,
-                            ownSettings = false,
-                            activate = false,
-                        )
-                    success { put("profile", id) }
-                }
-                "rename" -> {
-                    store.renameProfile(target(), name())
-                    success()
-                }
-                "delete" -> {
-                    val id = target()
-                    if (id == "default" || id == s.profileId)
-                        deny("Cannot delete Default or the active profile.")
-                    store.deleteProfile(id)
-                    success()
-                }
-                "set" -> grant.settings(store, s, args, true)
-                else -> deny("Unknown command.")
+        val s = store.state.value
+        checkIdle(s, store)
+        fun target() = grant.target(s, args)
+        fun name() =
+            args.string("name").trim().also {
+                if (it.length > 100 || it.any(Char::isISOControl)) deny("Invalid profile name.")
             }
+        checkAccess()
+        when (command) {
+            "create" -> {
+                if (grant.profileId != null) deny("Requires All profiles.")
+                val id =
+                    store.newProfile(
+                        name(),
+                        copyCurrent = false,
+                        ownSettings = false,
+                        activate = false,
+                    )
+                success { put("profile", id) }
+            }
+            "rename" -> {
+                store.renameProfile(target(), name())
+                success()
+            }
+            "delete" -> {
+                val id = target()
+                if (id == "default" || id == s.profileId)
+                    deny("Cannot delete Default or the active profile.")
+                store.deleteProfile(id)
+                success()
+            }
+            "set" -> grant.settings(store, s, args, true)
+            else -> deny("Unknown command.")
         }
+    }
 }

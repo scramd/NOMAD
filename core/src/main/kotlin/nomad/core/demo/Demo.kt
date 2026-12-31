@@ -409,9 +409,12 @@ private fun demoInstalledBytes(
     installed: Map<String, InstalledMod>,
     profiles: List<Profile>,
 ): Map<String, Long> =
-    catalog.mapNotNull { mod ->
-        val entry = installed[mod.id] ?: return@mapNotNull null
-        val versions = installedPayloadVersions(entry, profiles)
-        val bytes = mod.versions.filter { it.version in versions }.sumOf { (it.sizeKb ?: 0L) * 1024 }
-        if (bytes > 0) mod.id to bytes else null
-    }.toMap()
+    catalog
+        .mapNotNull { mod ->
+            val entry = installed[mod.id] ?: return@mapNotNull null
+            val versions = installedPayloadVersions(entry, profiles)
+            val bytes =
+                mod.versions.filter { it.version in versions }.sumOf { (it.sizeKb ?: 0L) * 1024 }
+            if (bytes > 0) mod.id to bytes else null
+        }
+        .toMap()

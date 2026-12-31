@@ -23,10 +23,12 @@ fun AppState.modRelations(id: String, parent: String? = null): Map<Relation, Lis
         if (parent == null) {
             val declared = artifact(id)?.incompatibilities.orEmpty().map { it.id }.toSet()
             val known =
-                catalog.map { it.id }.filter { other ->
-                    other in declared ||
-                        artifact(other)?.incompatibilities.orEmpty().any { it.id == id }
-                }
+                catalog
+                    .map { it.id }
+                    .filter { other ->
+                        other in declared ||
+                            artifact(other)?.incompatibilities.orEmpty().any { it.id == id }
+                    }
             known + declared
         } else emptyList()
     return mapOf(

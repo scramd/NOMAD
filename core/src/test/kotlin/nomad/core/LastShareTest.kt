@@ -17,7 +17,13 @@ class LastShareTest {
             val persistence = RealPersistence(home)
             val store = AppStore(Demo.state(), Demo.io().copy(persistence = persistence))
             val pack =
-                store.shareProfile("Squad night", "1.2", "Mako", followAddress = "https://example.com/squad.nommpack", profileId = "friday")
+                store.shareProfile(
+                    "Squad night",
+                    "1.2",
+                    "Mako",
+                    followAddress = "https://example.com/squad.nommpack",
+                    profileId = "friday",
+                )
             assertEquals("Mako", pack.by)
             store.rememberShare("friday", pack)
             store.shutdown()

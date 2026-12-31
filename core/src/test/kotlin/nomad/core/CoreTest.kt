@@ -373,7 +373,10 @@ class CoreTest {
         val s = a.state.value
         assertEquals("default", s.profileId)
         assertEquals("1.5.0", verOf(s, "loadout-presets", "friday"))
-        assertEquals(verOf(before, "loadout-presets", "default"), verOf(s, "loadout-presets", "default"))
+        assertEquals(
+            verOf(before, "loadout-presets", "default"),
+            verOf(s, "loadout-presets", "default"),
+        )
         assertFalse(isOn(s, "better-flares", "friday"))
         assertEquals(isOn(before, "better-flares", "default"), isOn(s, "better-flares", "default"))
         assertEquals("1.4", s.profile("friday").pack!!.version)
@@ -384,9 +387,17 @@ class CoreTest {
         val a = store()
         val s = a.state.value
         val pack = a.shareProfile("Friday", profileId = "friday")
-        assertEquals(s.installed.keys.filter { isOn(s, it, "friday") && s.installed[it]?.source != ModSource.LOCAL }.toSet(), pack.items.map { it.id }.toSet())
+        assertEquals(
+            s.installed.keys
+                .filter { isOn(s, it, "friday") && s.installed[it]?.source != ModSource.LOCAL }
+                .toSet(),
+            pack.items.map { it.id }.toSet(),
+        )
         assertTrue(pack.items.all { it.version == verOf(s, it.id, "friday") })
-        assertNotEquals(a.shareProfile().items.map { it.id }.toSet(), pack.items.map { it.id }.toSet())
+        assertNotEquals(
+            a.shareProfile().items.map { it.id }.toSet(),
+            pack.items.map { it.id }.toSet(),
+        )
         assertEquals("default", a.state.value.profileId)
     }
 
@@ -523,12 +534,22 @@ class CoreTest {
 
     @Test
     fun commandSearchOffersNewProfileOnlyWhenProfilesShow() {
-        val shown = Demo.state().let { s ->
-            s.copy(settings = s.settings.copy(general = s.settings.general + ("showProfiles" to JsonPrimitive(true))))
-        }
-        val hidden = shown.copy(
-            settings = shown.settings.copy(general = shown.settings.general + ("showProfiles" to JsonPrimitive(false)))
-        )
+        val shown =
+            Demo.state().let { s ->
+                s.copy(
+                    settings =
+                        s.settings.copy(
+                            general = s.settings.general + ("showProfiles" to JsonPrimitive(true))
+                        )
+                )
+            }
+        val hidden =
+            shown.copy(
+                settings =
+                    shown.settings.copy(
+                        general = shown.settings.general + ("showProfiles" to JsonPrimitive(false))
+                    )
+            )
         assertTrue(palItems(shown, "new profile").any { it.action.kind == ActionKind.NEWPROFILE })
         assertTrue(palItems(hidden, "new profile").none { it.action.kind == ActionKind.NEWPROFILE })
         assertTrue(palItems(hidden, "").none { it.action.kind == ActionKind.NEWPROFILE })

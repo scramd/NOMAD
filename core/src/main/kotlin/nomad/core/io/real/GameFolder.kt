@@ -1279,7 +1279,10 @@ class RealGameFolder(
             listOf("plugins", "disabledPlugins").sumOf { location ->
                 val dir = safe(game, "BepInEx/$location")
                 if (!dir.exists()) 0
-                else Files.list(dir).use { paths -> paths.filter { !it.name.startsWith(".") }.count().toInt() }
+                else
+                    Files.list(dir).use { paths ->
+                        paths.filter { !it.name.startsWith(".") }.count().toInt()
+                    }
             }
         }
 
@@ -1764,8 +1767,7 @@ class RealGameFolder(
                         }
                         val doorstop = safe(game, configName)
                         val unowned =
-                            if (doorstop.exists() && configName !in ownedNames)
-                                setOf(configName)
+                            if (doorstop.exists() && configName !in ownedNames) setOf(configName)
                             else emptySet()
                         val originalDoorstopHash =
                             if (

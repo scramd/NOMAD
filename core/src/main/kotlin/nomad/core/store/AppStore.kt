@@ -255,7 +255,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             batchCheck(!io.gameFolder.recoveryPending) { "Finish recovery first." }
             if (plan.versions.isNotEmpty()) {
                 val info = io.gameFolder.inspect(requireNotNull(plan.folder))
-                batchCheck(info.loaderPresent && info.loaderComplete && !info.loaderRecoveryPending) {
+                batchCheck(
+                    info.loaderPresent && info.loaderComplete && !info.loaderRecoveryPending
+                ) {
                     "The mod loader needs attention in NOMAD."
                 }
             }
@@ -295,20 +297,36 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
 
     internal suspend fun agentUninstall(before: AppState, id: String, checkAccess: () -> Unit) {
         val keep = before.installed.filterKeys { it == id }
-        commitAgentBatch(before, before.copy(installed = before.installed - id), emptySet(), checkAccess) {
+        commitAgentBatch(
+            before,
+            before.copy(installed = before.installed - id),
+            emptySet(),
+            checkAccess,
+        ) {
             io.modStore.protect(setOf(id))
             io.modStore.remove(listOf(id))
         }
-        toast("Uninstalled ${before.mod(id).name} from all profiles", "Undo", ms = 8000,
-            undo = { restoreRemoved(listOf(id), keep) })
+        toast(
+            "Uninstalled ${before.mod(id).name} from all profiles",
+            "Undo",
+            ms = 8000,
+            undo = { restoreRemoved(listOf(id), keep) },
+        )
     }
 
     internal suspend fun agentLaunch(before: AppState, checkAccess: () -> Unit) {
         fun validate() {
             val s = state.value
-            batchCheck(s.profileId == before.profileId && s.sameAgentInputs(before) &&
-                !s.gameRunning && !s.deferredModChange && s.trouble == null &&
-                !s.gameIoPending && !io.launcher.running.value && !applyPending) {
+            batchCheck(
+                s.profileId == before.profileId &&
+                    s.sameAgentInputs(before) &&
+                    !s.gameRunning &&
+                    !s.deferredModChange &&
+                    s.trouble == null &&
+                    !s.gameIoPending &&
+                    !io.launcher.running.value &&
+                    !applyPending
+            ) {
                 "The game or profile changed before launch."
             }
             checkAccess()
@@ -324,7 +342,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 val folder = requireNotNull(plan.folder)
                 if (plan.versions.isNotEmpty()) {
                     val game = io.gameFolder.inspect(folder)
-                    batchCheck(game.loaderPresent && game.loaderComplete && !game.loaderRecoveryPending) {
+                    batchCheck(
+                        game.loaderPresent && game.loaderComplete && !game.loaderRecoveryPending
+                    ) {
                         "Check the mod loader before launching."
                     }
                 }
@@ -547,13 +567,17 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 val (installLoader, snapshot) =
                     synchronized(lock) {
                         applyPending = false
-                        // Folder contents are unknown until this apply ends; an Undo to the previous plan must queue again.
+                        // Folder contents are unknown until this apply ends; an Undo to the
+                        // previous plan must queue again.
                         appliedPlan = null
                         val loader = queuedLoaderRequest.also { queuedLoaderRequest = false }
                         loader to state.value
                     }
-                val updating = snapshot.game.folder != null && !snapshot.game.folderMissing &&
-                    !snapshot.gameRunning && !io.launcher.running.value
+                val updating =
+                    snapshot.game.folder != null &&
+                        !snapshot.game.folderMissing &&
+                        !snapshot.gameRunning &&
+                        !io.launcher.running.value
                 val started = System.nanoTime()
                 if (updating) change { it.copy(updatingGameFolder = true) }
                 try {
@@ -658,45 +682,52 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                 transfers.getOrPut(transferKey) {
                                     worker
                                         .async(start = CoroutineStart.LAZY) {
-                                            // Only the network transfer takes a download slot. Storing waits for the
-                                            // disk queue (shared with game-folder changes); holding a slot there made
+                                            // Only the network transfer takes a download slot.
+                                            // Storing waits for the
+                                            // disk queue (shared with game-folder changes); holding
+                                            // a slot there made
                                             // a pack's downloads wait for each other.
-                                            val file = slots.withPermit {
-                                                val artifact = x.versions.first { it.version == v }
-                                                var lastProgress = Long.MIN_VALUE
-                                                var lastPercent = -2
-                                                val file =
-                                                    io.downloader.download(x, artifact) { pct ->
-                                                        val now = System.nanoTime()
-                                                        val percent = pct.coerceIn(-1, 99)
-                                                        if (
-                                                            percent != lastPercent &&
-                                                                (lastProgress == Long.MIN_VALUE ||
-                                                                    now - lastProgress >=
-                                                                        100_000_000L)
-                                                        ) {
-                                                            lastProgress = now
-                                                            lastPercent = percent
-                                                            change { st ->
-                                                                st.copy(
-                                                                    downloads =
-                                                                        st.downloads.map {
-                                                                            if (
-                                                                                it.id == id &&
-                                                                                    it.version == v
-                                                                            )
-                                                                                it.copy(
-                                                                                    percent =
-                                                                                        percent
+                                            val file =
+                                                slots.withPermit {
+                                                    val artifact =
+                                                        x.versions.first { it.version == v }
+                                                    var lastProgress = Long.MIN_VALUE
+                                                    var lastPercent = -2
+                                                    val file =
+                                                        io.downloader.download(x, artifact) { pct ->
+                                                            val now = System.nanoTime()
+                                                            val percent = pct.coerceIn(-1, 99)
+                                                            if (
+                                                                percent != lastPercent &&
+                                                                    (lastProgress ==
+                                                                        Long.MIN_VALUE ||
+                                                                        now - lastProgress >=
+                                                                            100_000_000L)
+                                                            ) {
+                                                                lastProgress = now
+                                                                lastPercent = percent
+                                                                change { st ->
+                                                                    st.copy(
+                                                                        downloads =
+                                                                            st.downloads.map {
+                                                                                if (
+                                                                                    it.id == id &&
+                                                                                        it
+                                                                                            .version ==
+                                                                                            v
                                                                                 )
-                                                                            else it
-                                                                        }
-                                                                )
+                                                                                    it.copy(
+                                                                                        percent =
+                                                                                            percent
+                                                                                    )
+                                                                                else it
+                                                                            }
+                                                                    )
+                                                                }
                                                             }
                                                         }
-                                                    }
-                                                file
-                                            }
+                                                    file
+                                                }
                                             try {
                                                 diskAwait {
                                                     ensureActive()
@@ -877,10 +908,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 jobs.any { (k, job) -> k != exceptTargetKey && job.isActive && k == rowKey }
         }
 
-    private fun isTransferUsedByOtherBatch(
-        transferKey: String,
-        exceptTargetKey: String,
-    ): Boolean =
+    private fun isTransferUsedByOtherBatch(transferKey: String, exceptTargetKey: String): Boolean =
         synchronized(lock) {
             batchItems.any { (k, items) ->
                 k != exceptTargetKey && items.any { "${it.first}/${it.third}" == transferKey }
@@ -933,35 +961,36 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             // Only the network transfer takes a download slot. Storing waits for
                             // the disk queue (shared with game-folder changes); holding a slot
                             // there made a pack's downloads wait for each other.
-                            val file = slots.withPermit {
-                                val artifact = x.versions.first { it.version == v }
-                                var lastProgress = Long.MIN_VALUE
-                                var lastPercent = -2
-                                val file =
-                                    io.downloader.download(x, artifact) { pct ->
-                                        val now = System.nanoTime()
-                                        val percent = pct.coerceIn(-1, 99)
-                                        if (
-                                            percent != lastPercent &&
-                                                (lastProgress == Long.MIN_VALUE ||
-                                                    now - lastProgress >= 100_000_000L)
-                                        ) {
-                                            lastProgress = now
-                                            lastPercent = percent
-                                            change { st ->
-                                                st.copy(
-                                                    downloads =
-                                                        st.downloads.map {
-                                                            if (it.id == id && it.version == v)
-                                                                it.copy(percent = percent)
-                                                            else it
-                                                        }
-                                                )
+                            val file =
+                                slots.withPermit {
+                                    val artifact = x.versions.first { it.version == v }
+                                    var lastProgress = Long.MIN_VALUE
+                                    var lastPercent = -2
+                                    val file =
+                                        io.downloader.download(x, artifact) { pct ->
+                                            val now = System.nanoTime()
+                                            val percent = pct.coerceIn(-1, 99)
+                                            if (
+                                                percent != lastPercent &&
+                                                    (lastProgress == Long.MIN_VALUE ||
+                                                        now - lastProgress >= 100_000_000L)
+                                            ) {
+                                                lastProgress = now
+                                                lastPercent = percent
+                                                change { st ->
+                                                    st.copy(
+                                                        downloads =
+                                                            st.downloads.map {
+                                                                if (it.id == id && it.version == v)
+                                                                    it.copy(percent = percent)
+                                                                else it
+                                                            }
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                file
-                            }
+                                    file
+                                }
                             try {
                                 diskAwait {
                                     ensureActive()
@@ -1100,13 +1129,13 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         val activeBatchDepIdsAllProfiles =
             synchronized(lock) {
                 (batchItems.values.flatten().map { it.first } +
-                    batchAllDeps.values.flatMap { it.second })
+                        batchAllDeps.values.flatMap { it.second })
                     .toSet()
             }
         val activeBatchDepIdsThisProfile =
             synchronized(lock) {
                 (batchItems.values.flatten().filter { it.second == profileId }.map { it.first } +
-                    batchAllDeps.values.filter { it.first == profileId }.flatMap { it.second })
+                        batchAllDeps.values.filter { it.first == profileId }.flatMap { it.second })
                     .toSet()
             }
         val candidatePrevRestore =
@@ -1125,13 +1154,13 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             return out
         }
         // Build a tentative state with every candidate restored (or off for newly installed deps),
-        // then grow the kept set until fixed point so order never affects chains, upgrades or cycles.
+        // then grow the kept set until fixed point so order never affects chains, upgrades or
+        // cycles.
         fun stateWithKept(base: AppState, kept: Set<String>): AppState {
             var next = base
             for ((depId, prev) in candidatePrevRestore) {
                 if (depId !in next.installed) continue
-                val targetState =
-                    if (depId in kept) committedDepStates[depId] ?: prev else prev
+                val targetState = if (depId in kept) committedDepStates[depId] ?: prev else prev
                 next =
                     setProfileMod(
                         next,
@@ -1166,7 +1195,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         .filter { otherId ->
                             otherId != targetId &&
                                 otherId !in preExisting &&
-                                (otherId !in allUndoCandidates || otherId in keptInThisProfile ||
+                                (otherId !in allUndoCandidates ||
+                                    otherId in keptInThisProfile ||
                                     (otherId in candidatePrevRestore &&
                                         candidatePrevRestore.getValue(otherId).on &&
                                         depId in newDepSet)) &&
@@ -1185,7 +1215,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 var next = st
                 for ((depId, prev) in candidatePrevRestore) {
                     if (depId !in next.installed || depId in keptInThisProfile) continue
-                    if (next.installed[depId]?.profiles?.get(profileId) != committedDepStates[depId])
+                    if (
+                        next.installed[depId]?.profiles?.get(profileId) != committedDepStates[depId]
+                    )
                         continue
                     next =
                         setProfileMod(
@@ -1206,9 +1238,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         for (depId in newlyInstalledDeps) {
             if (depId in keptInThisProfile) continue
             val usedInOtherProfile =
-                afterRestore.profiles.any {
-                    it.id != profileId && isOn(afterRestore, depId, it.id)
-                }
+                afterRestore.profiles.any { it.id != profileId && isOn(afterRestore, depId, it.id) }
             if (!usedInOtherProfile && depId !in activeBatchDepIdsAllProfiles) {
                 toUninstall += depId
             } else if (depId !in activeBatchDepIdsThisProfile) {
@@ -1276,10 +1306,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             // Fast path when every required artifact is already stored locally.
             if (!needsNetwork) {
                 background {
-                    val allPresent =
-                        diskAwait {
-                            allItems.all { io.modStore.hasVersion(it.id, it.version) }
-                        }
+                    val allPresent = diskAwait {
+                        allItems.all { io.modStore.hasVersion(it.id, it.version) }
+                    }
                     if (!allPresent) {
                         toast("Version $targetVersion is not available")
                         return@background
@@ -1613,9 +1642,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     committedPrevDeps.putIfAbsent(dep.id, prev)
                                 }
                                 val shouldEnable =
-                                    kind == DownloadKind.INSTALL ||
-                                        (wasMissing && isOn(st, id, p))
-                                val chosenVersion = if (keepExistingVer) existingVer else dep.version
+                                    kind == DownloadKind.INSTALL || (wasMissing && isOn(st, id, p))
+                                val chosenVersion =
+                                    if (keepExistingVer) existingVer else dep.version
                                 val baseDep =
                                     existingDep
                                         ?: InstalledMod(
@@ -1685,8 +1714,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     setProfileMod(
                                         next.copy(
                                             installed =
-                                                next.installed +
-                                                    (id to m.copy(fileMissing = false))
+                                                next.installed + (id to m.copy(fileMissing = false))
                                         ),
                                         id,
                                         p,
@@ -1698,9 +1726,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             next.copy(
                                 downloads =
                                     next.downloads.map { d ->
-                                        if (
-                                            Triple(d.id, d.profile, d.version) in downloadTriples
-                                        )
+                                        if (Triple(d.id, d.profile, d.version) in downloadTriples)
                                             d.copy(percent = 100)
                                         else d
                                     }
@@ -1739,8 +1765,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             }
                         }
                         applyAndSave(
-                            allowLoader =
-                                kind == DownloadKind.INSTALL && p == state.value.profileId
+                            allowLoader = kind == DownloadKind.INSTALL && p == state.value.profileId
                         )
                     } catch (e: CancellationException) {
                         throw e
@@ -1817,12 +1842,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         val name = s.mod(id).name
         val ver = verOf(s, id, p).orEmpty()
         val suffix =
-            if (s.settings.bool("showProfiles") && s.profiles.size > 1)
-                " in ${s.profile(p).name}"
+            if (s.settings.bool("showProfiles") && s.profiles.size > 1) " in ${s.profile(p).name}"
             else ""
         toast(
-            if (pinned) "Keeping $name $ver$suffix"
-            else "$name will be included in updates$suffix"
+            if (pinned) "Keeping $name $ver$suffix" else "$name will be included in updates$suffix"
         )
     }
 
@@ -1865,9 +1888,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             }
             transfers
                 .filterKeys { it.startsWith("$id/") }
-                .forEach { (k, t) ->
-                    if (!isTransferUsedByOtherBatch(k, "")) t.cancel()
-                }
+                .forEach { (k, t) -> if (!isTransferUsedByOtherBatch(k, "")) t.cancel() }
             jobs.filterKeys { it.startsWith("$id/") }.values.toList().forEach { it.cancel() }
         }
         change { st ->
@@ -2121,8 +2142,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     }
 
     /**
-     * Sets the address that [profileId] reads pack updates from. A profile that does not come from a
-     * pack starts to follow one: the pack's next update adds its mods. A blank address stops it.
+     * Sets the address that [profileId] reads pack updates from. A profile that does not come from
+     * a pack starts to follow one: the pack's next update adds its mods. A blank address stops it.
      */
     fun setPackAddress(profileId: String, address: String) {
         val url = address.trim().ifEmpty { null }
@@ -2141,9 +2162,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             )
         }
         saveSettings()
-        if (url == null) toast("${shortName(state.value.profile(profileId).name)} no longer reads pack updates.")
+        if (url == null)
+            toast("${shortName(state.value.profile(profileId).name)} no longer reads pack updates.")
         else {
-            toast("${shortName(state.value.profile(profileId).name)} reads pack updates from the new address.")
+            toast(
+                "${shortName(state.value.profile(profileId).name)} reads pack updates from the new address."
+            )
             worker.launch {
                 try {
                     checkPackUpdate(state.value.profile(profileId))
@@ -2151,7 +2175,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                     throw e
                 } catch (e: Exception) {
                     io.logger.error("pack address", e)
-                    toast("Could not read a modpack at this address. Check the address, or ask the person who shared the pack.")
+                    toast(
+                        "Could not read a modpack at this address. Check the address, or ask the person who shared the pack."
+                    )
                 }
             }
         }
@@ -2181,7 +2207,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             profiles =
                                 st.profiles.toMutableList().apply {
                                     // The name may have been used again since the delete.
-                                    add(index.coerceAtMost(size), p.copy(name = uniqueProfileName(st, p.name)))
+                                    add(
+                                        index.coerceAtMost(size),
+                                        p.copy(name = uniqueProfileName(st, p.name)),
+                                    )
                                 },
                             // A profile that was in use is in use again, and its mods go back
                             // into the game folder. Not during a broken-mod test.
@@ -2431,7 +2460,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         keep: Map<String, String> = emptyMap(),
         newProfileId: String = java.util.UUID.randomUUID().toString(),
         packSettings: SettingsValues? = null,
-        /** Mods from the pack's own files that the player chose to include: on in the imported profile. */
+        /**
+         * Mods from the pack's own files that the player chose to include: on in the imported
+         * profile.
+         */
         includedLocals: List<String> = emptyList(),
         /** The profile that ADD puts the mods in. It does not need to be the profile in use. */
         addTo: String = state.value.profileId,
@@ -2442,11 +2474,17 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
         if (state.value.trouble != null) stopBrokenModTest()
         val rows =
-            importRows(state.value, pack, mode, if (mode == ImportMode.ADD) addTo else state.value.profileId).filterNot {
-                it.local ||
-                    it.kind == PackKind.UNAVAILABLE ||
-                    (it.packVersion == null && it.kind != PackKind.SAME)
-            }
+            importRows(
+                    state.value,
+                    pack,
+                    mode,
+                    if (mode == ImportMode.ADD) addTo else state.value.profileId,
+                )
+                .filterNot {
+                    it.local ||
+                        it.kind == PackKind.UNAVAILABLE ||
+                        (it.packVersion == null && it.kind != PackKind.SAME)
+                }
         if (mode == ImportMode.NEW) {
             val id = newProfileId
             change {
@@ -2492,8 +2530,14 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         var n = 0
         // A new profile may have got " (2)": messages name the profile that was made.
         // Pack names come from file names and can be very long; a message shows the start.
-        val label = shortName(if (mode == ImportMode.NEW) state.value.profile(newProfileId).name else pack.name)
-        val into = if (mode == ImportMode.ADD && addTo != state.value.profileId) " into ${shortName(state.value.profile(addTo).name)}" else ""
+        val label =
+            shortName(
+                if (mode == ImportMode.NEW) state.value.profile(newProfileId).name else pack.name
+            )
+        val into =
+            if (mode == ImportMode.ADD && addTo != state.value.profileId)
+                " into ${shortName(state.value.profile(addTo).name)}"
+            else ""
         val queued = mutableListOf<Pair<String, String>>()
         rows.forEach { r ->
             if (r.kind == PackKind.ADD) {
@@ -2502,8 +2546,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 n++
             } else {
                 if (r.kind == PackKind.SAME && r.packVersion != null) {
-                    // The profile gets the version the preview showed: the pack's, or yours when the
-                    // registry no longer has the pack's. setOn would keep the profile's own version.
+                    // The profile gets the version the preview showed: the pack's, or yours when
+                    // the
+                    // registry no longer has the pack's. setOn would keep the profile's own
+                    // version.
                     change { setProfileMod(it, r.id, target, true, r.packVersion) }
                     applyAndSave(allowLoader = true)
                 } else setOn(listOf(r.id), true, target)
@@ -2528,21 +2574,31 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         )
         // One message when every download of this import has ended and the game folder is updated.
         val profile = target
-        val waiting = synchronized(lock) { queued.mapNotNull { (id, v) -> jobs["$id/$v/$profile"] } }
+        val waiting =
+            synchronized(lock) { queued.mapNotNull { (id, v) -> jobs["$id/$v/$profile"] } }
         worker.launch {
             waiting.joinAll()
             runCatching { diskAwait {} }
             val s = state.value
             val done = queued.count { (id, v) -> s.installed[id]?.versions?.contains(v) == true }
             val failed =
-                queued.count { (id, v) -> s.downloads.any { d -> d.id == id && d.version == v && d.profile == profile && d.error != null } }
+                queued.count { (id, v) ->
+                    s.downloads.any { d ->
+                        d.id == id && d.version == v && d.profile == profile && d.error != null
+                    }
+                }
             val cancelled = queued.size - done - failed
             toast(
-                if (done == queued.size) "${label} is ready: ${plural(done, "mod", "mods")} installed."
+                if (done == queued.size)
+                    "${label} is ready: ${plural(done, "mod", "mods")} installed."
                 else
                     "${label}: ${done} of ${plural(queued.size, "mod", "mods")} installed." +
-                        (if (failed > 0) " ${plural(failed, "download", "downloads")} failed. Open Downloads in the sidebar to retry." else "") +
-                        (if (cancelled > 0) " ${plural(cancelled, "download was", "downloads were")} cancelled." else ""),
+                        (if (failed > 0)
+                            " ${plural(failed, "download", "downloads")} failed. Open Downloads in the sidebar to retry."
+                        else "") +
+                        (if (cancelled > 0)
+                            " ${plural(cancelled, "download was", "downloads were")} cancelled."
+                        else "")
             )
         }
     }
@@ -2596,7 +2652,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
-    /** Checks every followed pack and waits for all of them. A pack that cannot be read is logged. */
+    /**
+     * Checks every followed pack and waits for all of them. A pack that cannot be read is logged.
+     */
     private suspend fun checkAllPackUpdates() = coroutineScope {
         state.value.profiles
             .map { profile ->
@@ -2687,7 +2745,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         toast("${shortName(p.name)} is now $v")
     }
 
-    /** The pack of the mods that are on in [profileId], which does not need to be the profile in use. */
+    /**
+     * The pack of the mods that are on in [profileId], which does not need to be the profile in
+     * use.
+     */
     fun shareProfile(
         name: String = state.value.profile().name,
         version: String = "1.0",
@@ -2720,14 +2781,20 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         )
     }
 
-    /** Keeps what the player entered for [pack], so that the next share of the profile starts with it. */
+    /**
+     * Keeps what the player entered for [pack], so that the next share of the profile starts with
+     * it.
+     */
     fun rememberShare(profileId: String, pack: Pack) {
         change { s ->
             s.copy(
                 profiles =
                     s.profiles.map {
                         if (it.id == profileId)
-                            it.copy(lastShare = ShareInfo(pack.name, pack.version, pack.by, pack.followAddress))
+                            it.copy(
+                                lastShare =
+                                    ShareInfo(pack.name, pack.version, pack.by, pack.followAddress)
+                            )
                         else it
                     }
             )
@@ -2905,7 +2972,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
      */
     fun chooseGameFolder(folder: String) {
         background {
-            if (!diskAwait { nomad.core.io.real.hasGameExecutable(java.nio.file.Path.of(folder)) }) {
+            if (
+                !diskAwait { nomad.core.io.real.hasGameExecutable(java.nio.file.Path.of(folder)) }
+            ) {
                 toast(
                     "This folder has no NuclearOption.exe or NuclearOption.x86_64. Choose the folder of Nuclear Option."
                 )
@@ -3213,7 +3282,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 return@disk
             }
             val snapshot = state.value
-            // Every mod leaves the Library, as with Uninstall. Stored copies stay on disk (logical removal).
+            // Every mod leaves the Library, as with Uninstall. Stored copies stay on disk (logical
+            // removal).
             val keep = emptyMap<String, InstalledMod>()
             val remove = snapshot.installed.keys
             io.modStore.protect(snapshot.installed.keys)
@@ -3291,7 +3361,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             val result =
                 buildList {
                         if (remove.isNotEmpty())
-                            add("Removed ${plural(remove.size, "mod", "mods")} from the Library and every profile.")
+                            add(
+                                "Removed ${plural(remove.size, "mod", "mods")} from the Library and every profile."
+                            )
                         if (snapshot.installed.isEmpty()) add("There are no mods to remove.")
                         if (snapshot.game.folder == null)
                             add(

@@ -140,7 +140,9 @@ class RealPacks(
                 name.substringBeforeLast('.'),
                 "",
                 "1.0",
-                refs.filter { it.id !in bundled }.map { PackItem(PackKind.VER, it.id, it.version) } +
+                refs
+                    .filter { it.id !in bundled }
+                    .map { PackItem(PackKind.VER, it.id, it.version) } +
                     locals.keys.map { PackItem(PackKind.LOCAL, it) },
             ),
             locals,
@@ -335,7 +337,12 @@ private fun bundledIds(path: Path): List<String> {
     val meta = path.resolve("meta.json").takeIf { path.isDirectory() && it.isRegularFile() }
     val metaId =
         meta?.let {
-            runCatching { Json.parseToJsonElement(it.readText()).jsonObject["id"]?.jsonPrimitive?.contentOrNull }
+            runCatching {
+                    Json.parseToJsonElement(it.readText())
+                        .jsonObject["id"]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                }
                 .getOrNull()
         }
     return listOfNotNull(path.name, path.nameWithoutExtension, metaId)
@@ -344,7 +351,10 @@ private fun bundledIds(path: Path): List<String> {
 /** A short name for a mod that a pack bundles: its only DLL, else its folder or file name. */
 fun bundledModName(path: Path): String {
     if (!path.isDirectory()) return path.nameWithoutExtension
-    val dlls = Files.walk(path).use { s -> s.filter { it.isRegularFile() && it.name.endsWith(".dll", true) }.toList() }
+    val dlls =
+        Files.walk(path).use { s ->
+            s.filter { it.isRegularFile() && it.name.endsWith(".dll", true) }.toList()
+        }
     return when {
         dlls.size == 1 -> dlls.single().nameWithoutExtension
         !path.name.startsWith("local-") -> path.name
@@ -355,7 +365,10 @@ fun bundledModName(path: Path): String {
 /** The size of a mod that a pack bundles, in KB. */
 fun bundledSizeKb(path: Path): Long =
     if (!path.isDirectory()) path.fileSize() / 1024
-    else Files.walk(path).use { s -> s.filter { it.isRegularFile() }.mapToLong { it.fileSize() }.sum() } / 1024
+    else
+        Files.walk(path).use { s ->
+            s.filter { it.isRegularFile() }.mapToLong { it.fileSize() }.sum()
+        } / 1024
 
 internal fun packSettings(settings: SettingsValues): SettingsValues {
     val allowed =

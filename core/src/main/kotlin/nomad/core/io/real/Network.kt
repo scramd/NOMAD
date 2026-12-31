@@ -246,9 +246,7 @@ class RealMetaSource(
                             if (cache == null) cache = file.read().orEmpty()
                             cache!![key]
                         }
-                        ?.takeIf {
-                            it.retryAfter == 0L || nowMillis() < it.retryAfter
-                        }
+                        ?.takeIf { it.retryAfter == 0L || nowMillis() < it.retryAfter }
                         ?.let {
                             return@withLock VersionMetadata(it.sizeKb, it.dateMillis)
                         }
@@ -336,7 +334,10 @@ class RealMetaSource(
                             } catch (_: Exception) {
                                 CachedMeta(retryAfter = nowMillis() + 300_000L)
                             }
-                        if (value != null || (!deferredByCooldown && rateLimitRetries > maxRateLimitRetries))
+                        if (
+                            value != null ||
+                                (!deferredByCooldown && rateLimitRetries > maxRateLimitRetries)
+                        )
                             break
                     }
                     val resolved = value ?: CachedMeta(retryAfter = nowMillis() + 300_000L)
@@ -558,7 +559,14 @@ class RealDownloader(private val client: HttpClient, private val home: Path) : D
                                 "download"
                             }
                     val path = safe(dir, name)
-                    client.transfer(home, path, checkedUrl(url), normalizedHash(version.hash), mod.name, progress)
+                    client.transfer(
+                        home,
+                        path,
+                        checkedUrl(url),
+                        normalizedHash(version.hash),
+                        mod.name,
+                        progress,
+                    )
                     ensureActive()
                     progress(100)
                     DownloadedFile(
