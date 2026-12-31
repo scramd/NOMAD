@@ -3,7 +3,9 @@ package nomad.core.store
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonPrimitive
 import nomad.core.io.*
@@ -140,25 +142,26 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         return result.await()
     }
 
+    // Read the latest reports under the state lock. A queued notification from a failed
+    // placement must not overwrite the result of a successful rollback.
+    private fun refreshPlacementReports() {
+        change {
+            if (waitingForProfilePlacement) it
+            else
+                it.copy(
+                    applyProblems = io.gameFolder.applyProblems?.value.orEmpty(),
+                    placementConflicts = io.gameFolder.placementConflicts?.value.orEmpty(),
+                )
+        }
+    }
+
     private val conflictObserver =
         io.gameFolder.placementConflicts?.let { flow ->
-            worker.launch {
-                flow.collect { value ->
-                    change {
-                        if (waitingForProfilePlacement) it else it.copy(placementConflicts = value)
-                    }
-                }
-            }
+            worker.launch { flow.collect { refreshPlacementReports() } }
         }
     private val placementObserver =
         io.gameFolder.applyProblems?.let { flow ->
-            worker.launch {
-                flow.collect { value ->
-                    change {
-                        if (waitingForProfilePlacement) it else it.copy(applyProblems = value)
-                    }
-                }
-            }
+            worker.launch { flow.collect { refreshPlacementReports() } }
         }
     private val launcherObserver =
         worker.launch {
@@ -206,14 +209,16 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 }
         }
 
+    // A delayed autosave must not overwrite an agent commit with the pre-batch Library.
+    private val saveLock = Mutex()
     private var saveFailed = false
     @OptIn(FlowPreview::class)
     private val persistenceJob =
         io.persistence?.let { persistence ->
             worker.launch {
-                state.debounce(350).collect { snapshot ->
+                state.debounce(350).collect {
                     try {
-                        persistence.save(snapshot)
+                        saveLock.withLock { persistence.save(state.value) }
                         saveFailed = false
                     } catch (e: CancellationException) {
                         throw e
@@ -259,8 +264,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         agentAction(::validate) {}
         prepare()
         val plan = gamePlan(next)
-        val previous = gamePlan(before).versions
-        val deploy = plan.versions != previous || before.profileId != next.profileId
+        val previous = gamePlan(before)
+        val deploy = plan.versions != previous.versions || before.profileId != next.profileId
         val folder = io.gameFolder as? nomad.core.io.real.RealGameFolder
         if (deploy) {
             batchCheck(!io.gameFolder.recoveryPending) { "Finish recovery first." }
@@ -277,6 +282,18 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         agentAction(::validate) {}
         // Starting deployment commits the operation. Finish even if access ends during I/O.
         // Do not publish profile edits before successful placement, or defer a failed apply.
+        fun candidate(current: AppState): AppState {
+            check(current.profileId == before.profileId && current.sameAgentInputs(before))
+            return current.copy(
+                profileId = next.profileId,
+                // Keep metadata loaded during preparation on untouched rows.
+                catalog =
+                    next.catalog.mapIndexed { i, mod ->
+                        if (mod === before.catalog.getOrNull(i)) current.catalog[i] else mod
+                    },
+                installed = next.installed,
+            )
+        }
         try {
             if (deploy) {
                 synchronized(lock) { appliedPlan = null }
@@ -285,20 +302,44 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             }
             if (deploy || requested.any { it in plan.versions })
                 folder?.verifyAgentDeployment(plan, requested)
-            synchronized(lock) {
-                val current = state.value
-                check(current.profileId == before.profileId && current.sameAgentInputs(before))
-                change {
-                    it.copy(
-                        profileId = next.profileId,
-                        catalog = it.catalog + next.catalog.drop(before.catalog.size),
-                        installed = next.installed,
+            saveLock.withLock {
+                io.persistence?.save(candidate(state.value))
+                try {
+                    synchronized(lock) {
+                        change(::candidate)
+                        if (deploy) appliedPlan = plan
+                    }
+                } catch (e: Exception) {
+                    // A UI edit raced the save. Keep the edit, not the rejected batch.
+                    io.persistence?.save(state.value)
+                    throw e
+                }
+            }
+        } catch (e: Exception) {
+            // GameFolder commits individual placements. A later one can fail after earlier
+            // DLLs moved. Restore the last plan, not the rejected batch, through the same writer.
+            if (deploy) {
+                try {
+                    if (folder != null) folder.restoreAgentDeployment(previous)
+                    else io.gameFolder.apply(previous)
+                    check(io.gameFolder.applySucceeded)
+                    synchronized(lock) { appliedPlan = previous }
+                    refreshPlacementReports()
+                } catch (restore: Exception) {
+                    e.addSuppressed(restore)
+                    change { it.copy(deferredModChange = true) }
+                    toast(
+                        "Could not restore the previous mods. Close the game and retry.",
+                        "Retry",
+                        ms = 30000,
+                        undo = ::retryApply,
+                    )
+                    throw AgentBatchError(
+                        "Could not restore the previous deployment. Close the game and retry in NOMAD.",
+                        e,
                     )
                 }
-                if (deploy) appliedPlan = plan
             }
-            io.persistence?.save(state.value)
-        } catch (e: Exception) {
             throw AgentBatchError(
                 "Could not verify or save the change. Inspect NOMAD and deployed files before retrying.",
                 e,
@@ -563,12 +604,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             if (waitingForProfilePlacement && state.value.profileId == plan.profileId) {
                 waitingForProfilePlacement = false
                 // Identical errors in the new profile do not cause another StateFlow emission.
-                change {
-                    it.copy(
-                        applyProblems = io.gameFolder.applyProblems?.value.orEmpty(),
-                        placementConflicts = io.gameFolder.placementConflicts?.value.orEmpty(),
-                    )
-                }
+                refreshPlacementReports()
             }
         }
         if (io.gameFolder.applySucceeded) {
@@ -2937,38 +2973,17 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         localChange(path, id) {
             val previous = state.value.installed[id] ?: return@localChange
             val oldMod = state.value.mod(id)
-            val version = "local-" + java.util.UUID.randomUUID().toString()
-            io.modStore.put(id, version, DownloadedFile(path, PayloadOrigin.LOCAL_FILE))
-            val filename = java.io.File(path).name
+            val replacement = LocalReplacement(java.io.File(path).name)
+            io.modStore.put(id, replacement.version, DownloadedFile(path, PayloadOrigin.LOCAL_FILE))
             change { s ->
                 val current = s.installed[id] ?: return@change s
                 s.copy(
-                    catalog =
-                        s.catalog.map { mod ->
-                            if (mod.id == id)
-                                mod.copy(
-                                    localFile = filename,
-                                    versions = mod.versions + ModVersion(version),
-                                )
-                            else mod
-                        },
-                    installed =
-                        s.installed +
-                            (id to
-                                current.copy(
-                                    fileName = filename,
-                                    versions = current.versions + version,
-                                    defaultVersion = version,
-                                    profiles =
-                                        current.profiles.mapValues { (_, pm) ->
-                                            pm.copy(version = version)
-                                        },
-                                    fileMissing = false,
-                                )),
+                    catalog = s.catalog.map { if (it.id == id) replacement.update(it) else it },
+                    installed = s.installed + (id to replacement.update(current)),
                 )
             }
             // Uninstall can remove the target while put is copying its files.
-            if (state.value.installed[id]?.defaultVersion != version) return@localChange
+            if (state.value.installed[id]?.defaultVersion != replacement.version) return@localChange
             io.modStore.protect(setOf(id))
             toast(
                 "Replaced ${oldMod.name} in your Library",

@@ -100,7 +100,7 @@ private fun success(block: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject 
 
 private val modPermissions = setOf(TOGGLE, VERSION, IMPORT, INSTALL)
 
-private fun Grant.help() = success {
+private fun Grant.help(s: AppState) = success {
     put(
         "usage",
         "agent <command> --json [--stdin]. For arguments, use --stdin and send one UTF-8 JSON object. Use profile IDs from status.",
@@ -135,6 +135,12 @@ private fun Grant.help() = success {
                     "description",
                     "Active profile only. Combine fields in one request. Use exact IDs and versions. Imports require absolute local DLL paths and SHA-256. Enable an import with on only if allowed. After an error check state before retrying.",
                 )
+                val replace = IMPORT in permissions && VERSION in permissions
+                if (replace)
+                    put(
+                        "replace",
+                        "Replace a local DLL in every profile, preserving switches. Omit on and do not list that ID in versions. With multiple profiles, grant All profiles.",
+                    )
                 putJsonObject("example") {
                     put("profile", profileId ?: "ID")
                     if (IMPORT in permissions)
@@ -144,6 +150,12 @@ private fun Grant.help() = success {
                                 put("sha256", "64 hex digits")
                                 if (TOGGLE in permissions) put("on", true)
                             }
+                            if (replace && (profileId == null || s.profiles.size == 1))
+                                addJsonObject {
+                                    put("replace", "local mod ID")
+                                    put("path", "absolute replacement DLL path")
+                                    put("sha256", "64 hex digits")
+                                }
                         }
                     if (TOGGLE in permissions) {
                         put("enable", JsonArray(listOf(JsonPrimitive("mod ID"))))
@@ -292,6 +304,7 @@ private fun checkIdle(s: AppState, store: AppStore) {
             store.io.launcher.running.value ||
             gameProcessRunning() ||
             s.gameIoPending ||
+            s.localChanges.isNotEmpty() ||
             s.deferredModChange ||
             s.downloads.any { it.status == DownloadStatus.ACTIVE } ||
             s.game.loaderRecoveryPending ||
@@ -316,12 +329,17 @@ private suspend fun Grant.batch(
         }
     if (batch.imports.isNotEmpty()) need(IMPORT)
     if (batch.installs.isNotEmpty()) need(INSTALL)
-    if (batch.versions.isNotEmpty()) need(VERSION)
-    if (batch.enable.isNotEmpty() || batch.disable.isNotEmpty() || batch.imports.any { it.on })
+    if (batch.versions.isNotEmpty() || batch.imports.any { it.replace != null }) need(VERSION)
+    if (
+        batch.enable.isNotEmpty() ||
+            batch.disable.isNotEmpty() ||
+            batch.imports.any { it.on == true }
+    )
         need(TOGGLE)
     if (batch == AgentBatch()) deny("Empty batch.")
     checkIdle(s, store)
-    val imported = store.agentBatch(profile, batch, checkAccess)
+    val imported =
+        store.agentBatch(profile, batch, allProfiles = profileId == null, checkAccess = checkAccess)
     return success {
         put("profile", profile)
         put("imported", Json.encodeToJsonElement(imported))
@@ -343,7 +361,7 @@ internal suspend fun dispatch(
     val fields = Json.parseToJsonElement(op.example).jsonObject.keys
     if (args.keys.any { it !in fields }) deny("Unexpected argument. See agent help.")
     when (command) {
-        "help" -> return grant.help()
+        "help" -> return grant.help(snapshot)
         "status" -> return grant.status(snapshot)
         "inspect" -> return inspect(snapshot, grant.target(snapshot, args))
         "catalog" -> return catalog(snapshot, args.string("query"))

@@ -6,7 +6,7 @@ Let a local agent use the open copy of NOMAD for a limited time. You choose the 
 
 - **Any local program running as you can use the grant.** It is not tied to one chat or one agent. The permissions limit only NOMAD's interface, not file or shell access a program already has.
 - **Every grant reveals** the names, IDs and active status of the profiles in scope. **Read profiles and installed mods** also reveals the entire shared Library, installed versions and game state, even for one profile. The switches and selected versions describe the requested profile.
-- Mods can run code when the game starts. Only allow files and sources you trust. A matching hash checks the file, not its safety. Installing or importing adds to the shared Library.
+- Mods can run code when the game starts. Only allow files and sources you trust. A matching hash checks the file, not its safety. Installing or importing adds to the shared Library. Replacing a local file changes it in every profile.
 - **Stop game** can lose unsaved progress. With one profile, NOMAD must have observed the process during a normal launch with that profile. With **All profiles**, the agent can stop a single recognised game process even if it started outside NOMAD. After ten seconds NOMAD can force it to close.
 
 For development, [isolate both the game folder and the launcher](development.md#never-use-your-real-game-folder) before granting access. A separate settings folder does not isolate Steam or limit which processes NOMAD can see.
@@ -15,7 +15,7 @@ For development, [isolate both the game folder and the launcher](development.md#
 
 1. Finish first start. Open **Settings > Agent access**. If you are viewing settings for one profile, switch to **All profiles** first. That changes the settings view, not the grant. Access is unavailable in demo mode.
 2. Choose **One profile** and select the profile, or choose **All profiles**. For mod changes, make the intended profile active first.
-3. Select only the permissions the task needs. Presets change the checkboxes, not the scope. **Read only** includes reading settings. **Test local mods** allows inspection, local DLL imports, switches and version changes, but not registry installs, uninstall or game controls.
+3. Select only the permissions the task needs. Presets change the checkboxes, not the scope. **Read only** includes reading settings. **Test local mods** allows inspection, local DLL imports and replacements, switches and version changes, but not registry installs, uninstall or game controls.
 4. Choose a duration (custom: 1 to 1440 minutes). Select **Start temporary access**. The banner shows the scope and time left. **Permissions** returns here.
 5. Select **Copy agent instructions**. Review the text before pasting it into a trusted agent chat. It includes the launcher path and expiry, not the session credential. A development build can include the Java classpath. Give the agent its task separately and leave NOMAD open.
 
@@ -64,7 +64,26 @@ Use one `batch` request for related changes. For example, with permission to cha
 
 - `installs` takes `id` and `version` pairs. NOMAD checks each download against the registry’s SHA-256 hash. New mods start off. Adding a version to an existing mod does not select it. Use `versions` to select an installed or newly requested version.
 - `enable` and `disable` take mod IDs. Include needed dependencies and their switches explicitly. NOMAD checks the resulting set for missing dependencies, files and conflicts. Agent operations do not install the loader. Before deploying or launching with enabled mods, install or repair the loader in NOMAD.
-- `imports` takes objects with an absolute local DLL `path` and a 64-digit hexadecimal `sha256`. Use a regular file, not a link or network share. Imports start off unless you include `"on": true`, which also requires switch permission. Use the returned `imported` IDs for later changes.
+- `imports` takes objects with an absolute local DLL `path` and a 64-digit hexadecimal `sha256`. Use a regular file, not a link or network share. New imports start off unless you include `"on": true`, which also requires switch permission. Use the returned `imported` IDs for later changes.
+
+### Replace a local DLL in place
+
+Use `inspect` to find the existing `LOCAL` mod ID. Include it as `replace` in an import instead of adding another Library entry. For example, substitute the active profile ID, the mod ID, the absolute path and the actual SHA-256 of your build:
+
+```json
+{
+  "profile": "PROFILE_ID",
+  "imports": [{
+    "replace": "MOD_ID",
+    "path": "C:\\build\\Pilot.Core.dll",
+    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }]
+}
+```
+
+- **Test local mods** includes both required permissions: **Import local mods** and **Change mod versions**. If NOMAD has more than one profile, choose **All profiles**. Like **Replace the file** in the Library, this changes the shared file and default version even for profiles where the mod is off. A one-profile grant works only when that is the only profile.
+- The ID and switches stay the same. Omit `on` and do not list the same ID in `versions`. To change a switch in the active profile, use `enable` or `disable` with switch permission. NOMAD keeps previous files in its store, not as separate Library entries.
+- You can mix replacements, new imports and other changes in one batch. The returned `imported` IDs follow request order. Use each replacement ID once. NOMAD rejects unknown IDs, registry mods, mods managed by any pack and unchanged DLLs.
 
 ## If a command fails
 
@@ -73,4 +92,5 @@ Check the JSON reply (`ok`, and `error` on failure). Exit codes: `0` success, `1
 - **No active session:** check the banner, account and settings folder. If access will not start, check that the settings folder is writable and supports private files.
 - **Permission required or profile unavailable:** check `status` and `help`. Ask the player to change access only if the task needs it.
 - **Game or manager busy:** close the game before edits. Finish setup or the broken-mod test, wait for downloads and pending changes, and resolve recovery or placement problems in NOMAD. Do not edit the manager's files directly.
+- **Could not restore the previous deployment:** NOMAD could not undo all file changes. Close the game and use **Retry** in NOMAD to apply the original profile before sending another batch.
 - **No complete reply, or verification or save failed:** do not repeat a change blindly. Check the Library, active profile and deployed files first. Use `inspect` if permitted. A lost reply does not mean the operation failed.

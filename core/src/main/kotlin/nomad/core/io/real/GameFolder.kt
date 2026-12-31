@@ -562,13 +562,24 @@ class RealGameFolder(
     override suspend fun apply(state: AppState, profileId: String) =
         apply(gamePlan(state, profileId))
 
-    override suspend fun apply(plan: GamePlan) =
+    override suspend fun apply(plan: GamePlan) = apply(plan, restoring = false)
+
+    internal suspend fun restoreAgentDeployment(plan: GamePlan) {
+        apply(plan, restoring = true)
+        check(applySucceeded)
+        verifyAgentDeployment(plan, plan.versions.keys)
+    }
+
+    private suspend fun apply(plan: GamePlan, restoring: Boolean) =
         withContext(Dispatchers.IO) {
             guarded {
                 applySucceeded = false
                 // Running and ownership checks can stop placement before either report refreshes.
                 // Keep pending errors for a retry, but never carry them into another profile.
-                if (reportProfileId != plan.profileId) {
+                // A rejected batch's errors describe the attempted versions, not the originals.
+                // Keep them visible if restoration is blocked, but start its next retry fresh.
+                if (restoring) reportProfileId = null
+                else if (reportProfileId != plan.profileId) {
                     reportProfileId = plan.profileId
                     problemFlow.value = emptyMap()
                     conflictsFlow.value = emptyMap()
@@ -588,7 +599,6 @@ class RealGameFolder(
                     )
                         adoption
                     else recorded ?: adoption ?: Placement()
-                problemFlow.value = problemFlow.value.filterKeys { it in plan.versions }
                 // A fresh home cannot use an old ownership record as permission to remove files.
                 if (
                     (adoption == null && recorded != null) ||
@@ -606,6 +616,10 @@ class RealGameFolder(
                     return@guarded
                 }
                 if (adopted(game) == null) saveAdoption(game, old)
+                reportProfileId = plan.profileId
+                problemFlow.value =
+                    if (restoring) emptyMap()
+                    else problemFlow.value.filterKeys { it in plan.versions }
                 val names =
                     (adopted(game)?.unplaced.orEmpty().entries +
                             adopted(game)?.entries.orEmpty().entries)

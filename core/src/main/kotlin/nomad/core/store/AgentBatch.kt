@@ -10,6 +10,7 @@ import nomad.core.io.*
 import nomad.core.io.real.*
 import nomad.core.model.*
 import nomad.core.rules.hasProblem
+import nomad.core.rules.packManaged
 
 /** Only these fixed diagnostics may be forwarded to the command-line client. */
 internal class AgentBatchError(message: String, cause: Throwable? = null) :
@@ -22,7 +23,13 @@ internal inline fun batchCheck(valid: Boolean, message: () -> String) {
 private inline fun <T : Any> batchValue(value: T?, message: () -> String): T =
     value ?: throw AgentBatchError(message())
 
-@Serializable data class AgentFile(val path: String, val sha256: String, val on: Boolean = false)
+@Serializable
+data class AgentFile(
+    val path: String,
+    val sha256: String,
+    val on: Boolean? = null,
+    val replace: String? = null,
+)
 
 @Serializable data class AgentVersion(val id: String, val version: String)
 
@@ -47,6 +54,7 @@ internal fun AppStore.checkAgentReady(s: AppState, profileId: String) {
             !s.game.folderMissing &&
             s.game.folder != null &&
             !s.gameIoPending &&
+            s.localChanges.isEmpty() &&
             !s.deferredModChange &&
             s.trouble == null &&
             s.applyProblems.isEmpty() &&
@@ -118,12 +126,14 @@ private suspend fun ModStore.addAgentFile(key: AgentVersion, file: DownloadedFil
 }
 
 /**
- * Only this profile's switches and version choices are edited. A registry install makes an artifact
- * available, selecting it only if the mod is new. No implicit dependency changes.
+ * Local replacements are Library-wide. Other edits only select versions and switches in the active
+ * profile. A registry install makes an artifact available, selecting it only if the mod is new. No
+ * implicit dependency changes.
  */
 internal suspend fun AppStore.agentBatch(
     profileId: String,
     batch: AgentBatch,
+    allProfiles: Boolean = false,
     checkAccess: () -> Unit,
 ): List<String> =
     withContext(Dispatchers.IO) {
@@ -133,6 +143,8 @@ internal suspend fun AppStore.agentBatch(
         batchCheck(batch != AgentBatch()) { "Supply at least one mod change." }
         val installed = before.installed.toMutableMap()
         val local = mutableListOf<CatalogMod>()
+        val replacements = mutableMapOf<String, LocalReplacement>()
+        val imported = mutableListOf<String>()
         val transfers = mutableMapOf<AgentVersion, DownloadedFile>()
         val staging =
             if (batch.imports.isEmpty()) null else Files.createTempDirectory("nomad-import-")
@@ -142,7 +154,32 @@ internal suspend fun AppStore.agentBatch(
                 val file = request.stage(checkNotNull(staging))
                 val path = Path.of(file.path)
                 val hash = checkNotNull(file.verifiedHash)
-                val id = localModId(path, hash)
+                val id = request.replace ?: localModId(path, hash)
+                imported += id
+                if (request.replace != null) {
+                    batchCheck(allProfiles || before.profiles.size == 1) {
+                        "Replacing a shared file requires All profiles."
+                    }
+                    val current = batchValue(before.installed[id]) { "Unknown replacement mod ID." }
+                    batchCheck(current.source == ModSource.LOCAL) {
+                        "Cannot replace a registry mod with a local file."
+                    }
+                    batchCheck(before.profiles.none { packManaged(before, id, it.id) }) {
+                        "Cannot replace a mod managed by a pack."
+                    }
+                    batchCheck(id !in replacements) { "Replace each mod ID only once." }
+                    batchCheck(request.on == null) {
+                        "Use enable or disable with a replacement, not on."
+                    }
+                    batchCheck(batch.versions.none { it.id == id }) {
+                        "Do not select a version for a mod being replaced."
+                    }
+                    val replacement = LocalReplacement(path.name)
+                    replacements[id] = replacement
+                    installed[id] = replacement.update(current)
+                    transfers[AgentVersion(id, replacement.version)] = file
+                    continue
+                }
                 val version = hash.take(12)
                 batchCheck(id !in installed && before.catalog.none { it.id == id }) {
                     "This local build already exists. Use its installed ID."
@@ -162,7 +199,7 @@ internal suspend fun AppStore.agentBatch(
                         path.name,
                         setOf(version),
                         version,
-                        mapOf(profileId to ProfileMod(request.on, version)),
+                        mapOf(profileId to ProfileMod(request.on == true, version)),
                     )
             }
             val registry =
@@ -222,7 +259,8 @@ internal suspend fun AppStore.agentBatch(
                             mod.profiles + (profileId to current.copy(on = on, version = version))
                     )
             }
-            val next = before.copy(installed = installed, catalog = before.catalog + local)
+            val catalog = before.catalog.map { replacements[it.id]?.update(it) ?: it }
+            val next = before.copy(installed = installed, catalog = catalog + local)
             val active = gamePlan(next).versions
             batchCheck(active.keys.none { hasProblem(next, it) }) {
                 "Check for missing dependencies, files or conflicting mods."
@@ -240,19 +278,37 @@ internal suspend fun AppStore.agentBatch(
                     "A registry download failed verification."
                 }
             }
-            commitAgentBatch(before, next, changed + local.map { it.id }, checkAccess) {
+            commitAgentBatch(before, next, changed + imported, checkAccess) {
                 for ((id, version) in active + versions) {
                     if (AgentVersion(id, version) !in transfers)
                         batchCheck(io.modStore.hasVersion(id, version)) {
                             "A required version is missing."
                         }
                 }
+                val store = io.modStore
+                if (store is RealModStore) {
+                    for ((id, replacement) in replacements) {
+                        val current = before.installed.getValue(id)
+                        val file = transfers.getValue(AgentVersion(id, replacement.version))
+                        val selected =
+                            current.profiles.values.map { it.version }.toSet() +
+                                current.defaultVersion
+                        val identical =
+                            !current.fileMissing &&
+                                selected.all { version ->
+                                    store.hasVersion(id, version) &&
+                                        store.hashes(id, version).values.singleOrNull() ==
+                                            file.verifiedHash
+                                }
+                        batchCheck(!identical) { "The DLL is identical to the current file." }
+                    }
+                }
                 for ((key, file) in transfers) {
                     checkAccess()
                     io.modStore.addAgentFile(key, file)
                 }
             }
-            local.map { it.id }
+            imported
         } finally {
             transfers.values.forEach { it.close() }
             staging?.let(::deleteTree)
