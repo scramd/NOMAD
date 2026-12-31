@@ -35,6 +35,31 @@ class LibraryProfileTest {
     }
 
     @Test
+    fun libraryDropdownViewsByNameAndActivatesOnlyWithUseThisProfile() {
+        DialogScene("page=library").use { d ->
+            fun openLibraryMenu(name: String) = d.click(name) { it.minBy { point -> point.y } }
+            openLibraryMenu("Default")
+            assertFalse("Use this profile" in d.menu())
+            d.click("Hardcore sim")
+            assertEquals("hardcore", d.model.libraryState().profileId)
+            assertEquals("default", d.store.state.value.profileId)
+
+            d.click("Default") { it.maxBy { point -> point.y } } // Play box
+            assertContains(d.menu(), "New profile")
+            assertFalse("Use this profile" in d.menu())
+            d.press(Key.Escape)
+            openLibraryMenu("Hardcore sim")
+            assertEquals("Use this profile", d.menu().dropWhile { it != "New profile" }.getOrNull(1))
+            d.click("Use this profile")
+            assertEquals("hardcore", d.store.state.value.profileId)
+            assertFalse(d.store.state.value.gameStarting || d.store.state.value.gameRunning)
+            assertTrue(d.menu().isEmpty())
+            openLibraryMenu("Hardcore sim")
+            assertFalse("Use this profile" in d.menu())
+        }
+    }
+
+    @Test
     fun playUsesTheActiveProfileUnlessThePlayerExplicitlyChoosesAnother() {
         for (explicit in listOf(false, true)) {
             DialogScene("page=library&viewed=hardcore").use { d ->

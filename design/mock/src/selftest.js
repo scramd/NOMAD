@@ -66,6 +66,22 @@
     const played = S.running && S.profile === 'default' && editId() === 'default';
     ACT.running(); return viewed && active && played;
   });
+  step('only the inactive Library selector offers Use this profile', () => {
+    openProfile('hardcore'); render();
+    $('[data-act="profmenu"]').click();
+    const playUnchanged = !S.menu.items.some(it => it.label === 'Use this profile');
+    $('[data-act="closemenu"]').click();
+    $('[data-act="profmenu2"]').click();
+    const first = S.menu.items.findIndex(it => it.head === 'Actions for Hardcore sim') + 1;
+    const use = S.menu.items[first];
+    if (use.label !== 'Use this profile' || use.ic !== 'check') return false;
+    $('.menu button[data-i="' + first + '"]').click();
+    $('[data-act="profmenu2"]').click();
+    const active = S.profile === 'hardcore' && !S.running && !S.menu.items.some(it => it.label === 'Use this profile');
+    $('[data-act="closemenu"]').click();
+    useProfile('default');
+    return playUnchanged && active;
+  });
   step('one Disabled divider counts visible rows; filters and sort apply within sections', () => {
     ACT.libsort(el({ v: 'size' })); render();
     const ids = libList(), first = ids.findIndex(id => !isOn(id));

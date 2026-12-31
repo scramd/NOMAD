@@ -48,7 +48,7 @@ Sizes that matter: title bar 38 px, sidebar 216 px (52 px icon rail in a narrow 
 
 - **Installed mods** are stored once per version in NOMAD's own store. The Library lists every installed mod.
 - **A profile** is a list of mods that are on, with the version of each. There is always a profile `Default`. A player can ignore profiles and can hide them (then NOMAD uses Default).
-- **Viewing a profile** opens its Library without applying it. Highlight the viewed profile and put a checkmark beside the active one. Switches and versions in the Library belong to the viewed profile. When it is inactive, offer "Use this profile" in the header. The Play box and Browse still use the active profile.
+- **Viewing a profile** opens its Library without applying it. Highlight the viewed profile and put a checkmark beside the active one. Switches and versions in the Library belong to the viewed profile. When it is inactive, offer "Use this profile" in the Library header and its profile dropdown. The Play box and Browse still use the active profile.
 - **A modpack** is a profile that you can share as a file. An import shows a preview first and makes a new profile by default. A file inside a pack that is not from the registry is off by default and gets a warning. A pack can carry an address where its newer versions appear.
 - **Uninstall** removes a mod from the Library and all profiles, with Undo. Stored copies remain on disk.
 - First-start takeover leaves the original files in place. Applying a profile, launching the game, repair and recovery can write to the game folder.

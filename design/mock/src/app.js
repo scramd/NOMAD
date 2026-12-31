@@ -185,10 +185,10 @@ function openMenu(el, items) {
   const r = el.getBoundingClientRect(), n = $('#nn').getBoundingClientRect();
   S.menu = { items, left: Math.round(r.left - n.left), top: Math.round(r.bottom - n.top + 4), rightPx: Math.round(n.right - r.right), bottom: Math.round(n.bottom - r.top + 4), up: r.bottom - n.top > n.height - 40 - items.length * 30, right: r.left - n.left > n.width - 240 };
 }
-function profileItems(id, shortcuts = true) {
+function profileItems(id, showPlay = true) {
   const p = profile(id), it = [];
-  if (shortcuts && id !== S.profile) it.push({ label: 'Use this profile', ic: 'check', fn: () => useProfile(id) });
-  if (shortcuts && !S.running) it.push({ label: id === S.profile ? 'Play' : 'Play with this profile', ic: 'play', fn: () => {
+  if (id !== S.profile) it.push({ label: 'Use this profile', ic: 'check', fn: () => useProfile(id) });
+  if (showPlay && !S.running) it.push({ label: id === S.profile ? 'Play' : 'Play with this profile', ic: 'play', fn: () => {
     if (id === S.profile || useProfile(id)) ACT.play();
   } });
   it.push({ label: 'Rename', fn: () => { S.overlay = { kind: 'rename', id, name: p.name }; } }, { label: 'Make a copy', ic: 'copy', fn: () => { const c = { id: 'p' + Date.now(), name: uniqueName(p.name + ' copy') }; if (!createProfile(c)) return; installedIds().forEach(m => { INST[m].on[c.id] = isOn(m, id); if (INST[m].ver && INST[m].ver[id]) setVer(m, INST[m].ver[id], c.id); }); S.set.ov[c.id] = Object.assign({}, S.set.ov[id]); toast(`Made ${c.name}`); } },

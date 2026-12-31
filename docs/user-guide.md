@@ -97,7 +97,7 @@ Local files and mods marked **set by the modpack** have no pin switch. [Replace 
 A profile remembers which mods are on and which versions to use. The Library stores a version once, even if several profiles use it. The Play box shows the active profile.
 
 - Select a profile in the sidebar or the Library header to view it. The highlight shows which profile you are viewing. The checkmark shows which profile is active.
-- You can change switches and versions in an inactive profile without changing the game folder. Select **Use this profile** to apply it. **Play** uses the active profile, not necessarily the one you are viewing.
+- You can change switches and versions in an inactive profile without changing the game folder. Select **Use this profile** in the Library header, its profile dropdown or the sidebar profile menu to apply it. **Play** uses the active profile, not necessarily the one you are viewing.
 - To uninstall a mod, replace a local file or run the broken-mod test, open the active profile in the Library. Uninstalling or replacing a mod affects all profiles.
 - Choose **+** beside **Profiles** to start with all mods off, copy the current setup or import a pack.
 - Right-click a profile and choose **Make a copy** to activate an independent copy with the same switches, versions, pins and NOMAD setting overrides. The copy does not follow the original modpack. It still shares the Library.
