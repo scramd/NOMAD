@@ -130,21 +130,26 @@ class FirstStart(private val model: AppModel) : Overlay {
                     if (game.folder != null && !game.folderMissing) {
                         CheckRow(
                             NnIcons.library,
-                            "${if (on + off == 1) "1 mod is" else "${on + off} mods are"} already in the game folder",
-                            "They go into your Library as they are: ${on} on, ${off} off.",
+                            when (on + off) {
+                                0 -> "No mods in the game folder yet"
+                                1 -> "1 mod is already in the game folder"
+                                else -> "${on + off} mods are already in the game folder"
+                            },
+                            if (on + off == 0) "You can browse mods or add one from a file."
+                            else "Your Library keeps the current settings: $on on, $off off.",
                         )
                         CheckRow(
-                            NnIcons.check,
+                            if (game.loaderPresent) NnIcons.check else NnIcons.info,
                             if (game.loaderPresent)
                                 "The mod loader BepInEx ${game.loaderVersion.orEmpty()} is installed"
                             else "The mod loader BepInEx is not installed",
-                            if (game.loaderPresent) "NOMAD does not change it."
-                            else "NOMAD installs it when a mod needs it.",
+                            if (game.loaderPresent) "Opening your Library keeps this version."
+                            else "NOMAD installs it when you turn on a mod or press Play with a mod on.",
                         )
                     }
                 }
                 Label(
-                    "NOMAD does not sign in to Steam. It changes nothing in the game folder until you install, uninstall or switch a mod.",
+                    "NOMAD does not sign in to Steam. Opening your Library leaves the game folder unchanged. Managing mods or pressing Play can change it.",
                     color = c.text2,
                 )
                 error?.let { Label(it, color = c.text2) }

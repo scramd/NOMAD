@@ -2276,6 +2276,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         change { it.copy(gameStarting = true) }
         toast(
             if (withoutMods) "Starting Nuclear Option without mods. Your profile stays as it is."
+            else if (onCount(s) == 1) "Starting Nuclear Option with 1 mod"
             else "Starting Nuclear Option with ${onCount(s)} mods",
             ms = 4000,
         )

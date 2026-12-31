@@ -51,7 +51,7 @@ fun settingHelp(d: SettingDefinition, s: AppState): String =
         "loader" ->
             if (s.game.loaderPresent)
                 "BepInEx ${s.game.loaderVersion?:"(version unknown)"}. Mods need it to run."
-            else "NOMAD installs BepInEx when you turn on your first mod, and tells you."
+            else "NOMAD installs BepInEx when you turn on a mod or press Play with a mod on."
         "cache" ->
             (when (s.storeScanStatus) {
                 LoadStatus.LOADING ->

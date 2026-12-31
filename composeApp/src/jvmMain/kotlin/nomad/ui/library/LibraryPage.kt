@@ -622,7 +622,7 @@ private fun LibraryCell(
         "version" -> LibraryVersion(s, id)
         "source" -> TableValue(sourceOf(s, id))
         "size" ->
-            LibrarySize(mod.newestRelease?.sizeKb?.let(::size) ?: "—", Modifier.fillMaxWidth())
+            LibrarySize(nomad.core.rules.librarySizeKb(s, id)?.let(::size) ?: "—", Modifier.fillMaxWidth())
         "date" -> TableValue(if (mod.updated == null) "—" else ago(updOf(s, id)))
         "menu" ->
             LibraryMenu({ modItems(model, model.store.state.value, id) }) {

@@ -105,7 +105,9 @@ fun ModPanel(ref: PanelRef) {
             ) {
                 val action = modAction(state, mod.id)
                 when {
-                    action.percent != null -> DownloadPill(action.percent!! / 100f, action.label)
+                    action.percent != null -> Box(Modifier.align(Alignment.CenterVertically)) {
+                        DownloadPill(action.percent!! / 100f, action.label)
+                    }
                     installed == null ->
                         InstallButton(latest?.sizeKb?.let(::size).orEmpty(), !action.disabled) {
                             model.store.install(mod.id)

@@ -71,6 +71,11 @@ fun daysAgo(s: AppState, date: Long?) =
     date?.let { ((s.nowMillis - it) / 86400000L).coerceIn(0, Int.MAX_VALUE.toLong() - 1).toInt() }
         ?: Int.MAX_VALUE
 
+fun librarySizeKb(s: AppState, id: String): Long? {
+    val version = verOf(s, id) ?: return s.mod(id).installable?.sizeKb
+    return s.mod(id).versions.firstOrNull { it.version == version }?.sizeKb
+}
+
 fun updOf(s: AppState, id: String) = daysAgo(s, s.artifact(id)?.dateMillis)
 
 fun dependencyClosure(s: AppState, id: String, version: String? = null): List<PackageReference> {
@@ -355,7 +360,7 @@ fun libList(
     fun cmp(a: String, b: String): Int =
         when (l.sort) {
             LibrarySort.SIZE ->
-                (s.mod(a).newestRelease?.sizeKb ?: 0).compareTo(s.mod(b).newestRelease?.sizeKb ?: 0)
+                (librarySizeKb(s, a) ?: 0).compareTo(librarySizeKb(s, b) ?: 0)
             LibrarySort.UPD -> updOf(s, a).compareTo(updOf(s, b))
             LibrarySort.SOURCE -> sourceOf(s, a).compareTo(sourceOf(s, b))
             LibrarySort.ON -> (!on(a)).compareTo(!on(b))

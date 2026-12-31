@@ -292,7 +292,7 @@ private fun Nav(
     action: () -> Unit,
 ) {
     val c = LocalNnTheme.current.colors
-    Tooltip(label) {
+    Tooltip(if (narrow) label else "") {
         control(Modifier.fillMaxWidth(), onClick = action) { m, hover, _ ->
             Row(
                 m.height(32.dp)

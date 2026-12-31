@@ -122,7 +122,7 @@ class TroubleDialog(private val model: AppModel) : Overlay {
                         "First check: ${if (t!!.saved.size == 1) "the 1 mod is" else "all ${t.saved.size} mods are"} off now. Start the game and do what causes the problem."
                     )
                     Label(
-                        "If the problem is still there, a mod is not the cause, and the test stops."
+                        "If the problem remains, the test stops. This test does not disable BepInEx."
                     )
                 }
                 TroublePhase.TEST -> {
@@ -144,7 +144,7 @@ class TroubleDialog(private val model: AppModel) : Overlay {
                 }
                 TroublePhase.NOMOD -> {
                     Label(
-                        "The problem is there with all mods off, so a mod is not the cause. Your mods are on again, as before."
+                        "The problem remained with all mods off. BepInEx was still active. Your previous mod selection is restored. Try Play without mods to test without BepInEx."
                     )
                     Label(
                         "Next steps: \"Verify integrity of game files\" in Steam, or Repair for the mod loader in Settings, Game."

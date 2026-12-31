@@ -20,6 +20,26 @@ class CoreTest {
     }
 
     @Test
+    fun librarySizeFollowsTheProfileNotTheNewestRelease() {
+        val installed =
+            InstalledMod(
+                "a",
+                versions = setOf("1", "2"),
+                defaultVersion = "2",
+                profiles = mapOf("default" to ProfileMod(true, "1")),
+            )
+        val versions = listOf(ModVersion("2", sizeKb = 400), ModVersion("1", sizeKb = 100))
+        val s =
+            AppState(
+                catalog = listOf(CatalogMod("a", "Alpha", versions = versions)),
+                installed = mapOf("a" to installed),
+            )
+        assertEquals(100L, librarySizeKb(s, "a"))
+        assertEquals(400L, librarySizeKb(s.copy(profileId = "other"), "a"))
+        assertNull(librarySizeKb(s.copy(catalog = emptyList()), "a"))
+    }
+
+    @Test
     fun lastPageIsRemembered() {
         // "NOMAD opens on: The page I used last" reads lastPage; setSetting dropped unknown keys.
         val s = setSetting(Demo.state(), "lastPage", JsonPrimitive("Library"))

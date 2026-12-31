@@ -39,7 +39,7 @@
       "cat": "game",
       "key": "loader",
       "label": "Mod loader",
-      "help": "BepInEx 5.4.23.4, installed by NOMAD. Mods cannot run without it. NOMAD installs it when you turn on your first mod, and tells you.",
+      "help": "BepInEx 5.4.23.4, installed by NOMAD. Mods cannot run without it. NOMAD installs it when you turn on a mod or press Play with a mod on.",
       "type": "actions",
       "actions": [
         "Repair"
@@ -282,7 +282,7 @@
       "cat": "app",
       "key": "appUpdate",
       "label": "Update NOMAD",
-      "help": "Version 0.1.0. You have the newest version.",
+      "help": "Check for new versions of NOMAD.",
       "type": "select",
       "val": "Tell me",
       "options": [

@@ -7,9 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.dialogs.*
-import io.github.vinceglb.filekit.path
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,10 +61,9 @@ internal fun GameFolderChooser(model: AppModel) {
     if (!model.ui.settings.chooseGameFolder) return
     LaunchedEffect(model) {
         try {
-            val folder = withContext(Dispatchers.IO) {
-                FileKit.openDirectoryPicker(dialogSettings = FileKitDialogSettings(title = "Choose game folder"))
+            model.platform.chooseFolder("Choose the Nuclear Option folder")?.let {
+                model.store.chooseGameFolder(it.absolutePath)
             }
-            folder?.let { model.store.chooseGameFolder(it.path) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             model.store.toast("Could not choose a folder: ${e.message}")
