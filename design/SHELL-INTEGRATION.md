@@ -54,7 +54,7 @@ Run `tools/gradlew-locked :composeApp:renderShots`, then `tools/compare-shots`. 
 
 The live app reads `theme`, `motion`, `textSize` and `density` from general settings. Default theme is Dark. System theme and Windows `win.animation` are used only for Same as Windows; other platforms retain motion when no system preference is available. Both native close and title close save placement through one IO coroutine. Demo and kit modes do no update checks. `createStore(args)` opens `RealRuntime` for normal use and `demoStore()` for demo and kit mode. The desktop window saves placement and pane widths in `window.properties` in either mode.
 
-About and updates calls `model.checkAppUpdates()`, displays `ui.updateStatus`, and uses `model.openAppReleases()` for manual downloads. Update NOMAD controls startup checking and automatic installation. Nucleus checks package support. Windows portable and ZIP updates stay manual. See [release channels and package checks](../docs/development.md#releases).
+About and updates calls `model.checkAppUpdates()`, shows the check result in a toast and keeps the version visible, and uses `model.openAppReleases()` for manual downloads. Update NOMAD controls startup checking and automatic installation. Nucleus checks package support. The Windows portable EXE and Flatpak need manual checks. Both ZIPs can notify but require manual installation. See [release channels and package checks](../docs/development.md#releases).
 
 ## Platform and session behaviour
 

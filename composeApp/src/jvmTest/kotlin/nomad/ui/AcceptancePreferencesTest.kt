@@ -1,5 +1,7 @@
 package nomad.ui
 
+import dev.nucleusframework.core.runtime.ExecutableType
+import dev.nucleusframework.core.runtime.Platform as RuntimePlatform
 import kotlin.test.*
 import kotlinx.serialization.json.JsonPrimitive
 import nomad.app.*
@@ -29,12 +31,31 @@ class AcceptancePreferencesTest {
     }
     @Test fun manualUnsupportedCheckAnswersEvenWhenAutomaticChecksAreDisabled() = kotlinx.coroutines.runBlocking {
         val answers = mutableListOf<String>()
-        AppUpdates().check("Never", manual = true, status = answers::add)
+        val requested = mutableListOf<Boolean>()
+        val updates = AppUpdates { beta -> requested.add(beta); createUpdater(beta) }
+        val saved = SettingsValues(mapOf("appUpdate" to JsonPrimitive("Never"), "channel" to JsonPrimitive(true)))
+        updates.check(null, status = answers::add)
+        updates.check(saved, status = answers::add)
+        assertTrue(requested.isEmpty(), "Do not start a check before loading settings or in Never mode")
+        updates.check(saved, manual = true, status = answers::add)
+        assertEquals(listOf(true), requested)
         assertEquals(1, answers.size)
         assertContains(answers.single(), "releases page")
         answers.clear()
-        AppUpdates().check("Tell me", status = answers::add)
+        updates.check(SettingsValues(), status = answers::add)
+        assertEquals(listOf(true, false), requested)
         assertTrue(answers.isEmpty(), "Unsupported startup checks must stay quiet")
+    }
+    @Test fun archivesAndPortableAppsRequireManualReplacement() {
+        assertTrue(needsManualCheck(ExecutableType.PORTABLE))
+        assertTrue(needsManualCheck(ExecutableType.FLATPAK))
+        assertFalse(needsManualCheck(ExecutableType.ZIP))
+        assertTrue(requiresManualUpdate(RuntimePlatform.Linux, ExecutableType.FLATPAK))
+        assertTrue(requiresManualUpdate(RuntimePlatform.Windows, ExecutableType.ZIP))
+        assertTrue(requiresManualUpdate(RuntimePlatform.Linux, ExecutableType.ZIP))
+        assertTrue(requiresManualUpdate(RuntimePlatform.Windows, ExecutableType.PORTABLE))
+        assertFalse(requiresManualUpdate(RuntimePlatform.Windows, ExecutableType.MSI))
+        assertFalse(requiresManualUpdate(RuntimePlatform.Linux, ExecutableType.APPIMAGE))
     }
     @Test fun testChannelFindsPublishedBetaTagsFromAtom() {
         assertEquals("latest", updaterChannel(false))

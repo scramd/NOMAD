@@ -16,15 +16,18 @@ import dev.nucleusframework.updater.provider.UpdateProvider
 
 internal const val NOMAD_LATEST_RELEASE_URL = "https://github.com/scramd/NOMAD/releases/latest"
 
-private val manualWindowsUpdateTypes = setOf(ExecutableType.PORTABLE, ExecutableType.ZIP)
+internal fun needsManualCheck(type: ExecutableType = ExecutableRuntime.type()): Boolean =
+    type == ExecutableType.PORTABLE || type == ExecutableType.FLATPAK
 
-internal fun requiresManualWindowsUpdate(
-    platform: Platform,
-    executableType: ExecutableType,
-): Boolean = platform == Platform.Windows && executableType in manualWindowsUpdateTypes
-
-internal fun requiresManualWindowsUpdate(): Boolean =
-    requiresManualWindowsUpdate(Platform.Current, ExecutableRuntime.type())
+// Opening a ZIP in the system archive manager cannot replace a running installation.
+internal fun requiresManualUpdate(
+    platform: Platform = Platform.Current,
+    executableType: ExecutableType = ExecutableRuntime.type(),
+): Boolean = when (platform) {
+    Platform.Windows -> executableType == ExecutableType.PORTABLE || executableType == ExecutableType.ZIP
+    Platform.Linux -> executableType == ExecutableType.ZIP || executableType == ExecutableType.FLATPAK
+    else -> false
+}
 
 internal fun updaterChannel(testVersions: Boolean) = if (testVersions) "beta" else "latest"
 

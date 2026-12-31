@@ -289,7 +289,7 @@ fun main(args: Array<String>) {
         fun checkUpdates(manual: Boolean) {
             if (!isDemo)
                 scope.launch {
-                    updates.check(general["appUpdate"]?.content ?: "Tell me", general["channel"]?.content == "true", manual = manual,
+                    updates.check(model?.store?.state?.value?.settings, manual = manual,
                         status = { message -> scope.launch { model?.ui?.updateStatus = message } },
                         beforeInstall = {
                             val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -300,7 +300,7 @@ fun main(args: Array<String>) {
         }
         model?.checkAppUpdates = { checkUpdates(true) }
         model?.openAppReleases = { platform.openUrl(if (general["channel"]?.content == "true") "https://github.com/scramd/NOMAD/releases" else NOMAD_LATEST_RELEASE_URL) }
-        LaunchedEffect(model) { if (!isDemo) checkUpdates(false) }
+        LaunchedEffect(model) { if (model != null) checkUpdates(false) }
         val values = general
         val dark =
             when {

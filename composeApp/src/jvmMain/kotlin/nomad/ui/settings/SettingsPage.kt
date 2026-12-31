@@ -18,6 +18,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.JsonPrimitive
+import nomad.app.needsManualCheck
 import nomad.core.model.*
 import nomad.core.settings.*
 import nomad.ui.*
@@ -63,7 +64,7 @@ fun SettingsPage() {
         it.type != "hidden" &&
         (if (personal) it.ov else !it.profileOnly) &&
             (it.cat != "servers" || it.key == "showServers") &&
-            (query.isEmpty() || "${it.label} ${displaySettingHelp(it, state, model)} ${it.options.joinToString(" ")}".lowercase().contains(query)) &&
+            (query.isEmpty() || "${it.label} ${displaySettingHelp(it, state, model)} ${it.options.joinToString(" ", transform = ::optionLabel)}".lowercase().contains(query)) &&
             (personal || query.isNotEmpty() || it.cat == view.category)
     }
     val storageVisible = rows.any { it.cat == "storage" }
@@ -234,8 +235,11 @@ private fun SettingRow(model: AppModel, state: AppState, definition: SettingDefi
                 }
                 val help = displaySettingHelp(d, state, model)
                 if (help.isNotEmpty()) Box(Modifier.padding(top = 2.dp)) { Mark(help, query, true) }
+                if (d.key == "appUpdate" && !model.isDemo) {
+                    LinkButton("Releases page", model.openAppReleases, size = 12f)
+                }
                 if (query.isNotEmpty() && !"${d.label} ${help}".lowercase().contains(query)) {
-                    d.options.firstOrNull { it.lowercase().contains(query) }?.let { Mark("Option: $it", query, true) }
+                    d.options.map(::optionLabel).firstOrNull { it.lowercase().contains(query) }?.let { Mark("Option: $it", query, true) }
                 }
             }
         }
@@ -243,7 +247,7 @@ private fun SettingRow(model: AppModel, state: AppState, definition: SettingDefi
             FlowRow(if (path) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (d.type) {
                     "toggle" -> Switch(value == "true", { change(JsonPrimitive(it)) }, enabled = enabled, description = d.label)
-                    "select" -> SettingsSelect(d.options, d.options.indexOf(value).coerceAtLeast(0), { change(JsonPrimitive(d.options[it])) }, enabled = enabled)
+                    "select" -> SettingsSelect(d.options.map(::optionLabel), d.options.indexOf(value).coerceAtLeast(0), { change(JsonPrimitive(d.options[it])) }, enabled = enabled)
                     "text", "path" -> SettingField(value, { change(JsonPrimitive(it)) },
                         if (path) Modifier.weight(1f).widthIn(max = 620.dp) else Modifier.width(if (profile != null) 170.dp else 250.dp), d.placeholder.orEmpty(), enabled = enabled)
                 }
@@ -317,8 +321,13 @@ private fun SettingsCategory(title: String, danger: Boolean, current: Boolean, o
     }
 }
 
+// Keep the stored value compatible with existing preferences.
+private fun optionLabel(value: String) = if (value == "Same as Windows") "Same as system" else value
+
 internal fun displaySettingHelp(d: SettingDefinition, state: AppState, model: AppModel): String = when {
-    d.key == "appUpdate" -> model.ui.updateStatus ?: if (model.isDemo) "Version ${state.appVersion}. You have the newest version." else "Version ${state.appVersion}. Get updates from the releases page."
+    d.key == "appUpdate" && !model.isDemo && needsManualCheck() ->
+        "Version ${state.appVersion}. This build cannot check for updates. Use the Releases page."
+    d.key == "appUpdate" -> "Version ${state.appVersion}."
     d.key == "loader" && model.isDemo -> d.help
     else -> settingHelp(d, state)
 }
