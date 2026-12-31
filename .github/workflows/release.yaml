@@ -12,7 +12,7 @@ on:
       version:
         description: 'Version of the trial build, for example 0.2.0 or 0.2.0-beta.1'
         required: true
-        default: '0.0.0-beta.1'
+        default: '0.2.0'
 
 permissions:
   contents: read
@@ -30,6 +30,9 @@ jobs:
       channel: ${{ steps.version.outputs.channel }}
       release-type: ${{ steps.version.outputs.release-type }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: docs/releases
       - name: Read and check the version
         id: version
         env:
@@ -42,6 +45,11 @@ jobs:
             echo "::error::'$VERSION' is not a release version. Use a tag like v0.2.0 or v0.2.0-beta.1."
             exit 1
           fi
+          notes="docs/releases/$VERSION.md"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::Missing or empty release notes: $notes"
+            exit 1
+          fi
           if [[ "$VERSION" == *-beta.* ]]; then
             echo "channel=beta" >> "$GITHUB_OUTPUT"
             echo "release-type=prerelease" >> "$GITHUB_OUTPUT"
@@ -51,6 +59,7 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: Tests
@@ -122,20 +131,18 @@ jobs:
             composeApp/build/compose/binaries/main-release/*/*.AppImage
             composeApp/build/compose/binaries/main-release/*/*.flatpak
 
-  publish:
-    name: Publish GitHub Release
+  prepare:
+    name: Verify packages and update feeds
     needs: [version, build]
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Download all build artifacts
+      - name: Download both platform builds
         uses: actions/download-artifact@v8
         with:
+          pattern: release-assets-*
           path: artifacts
 
       - name: Generate Auto-Update Metadata
@@ -145,11 +152,43 @@ jobs:
           version: ${{ needs.version.outputs.version }}
           channel: ${{ needs.version.outputs.channel }}
 
-      - name: Publish Release to GitHub
-        uses: NucleusFramework/Nucleus/.github/actions/publish-release@67e9920f171a6d569e520d95b53c8e594b44a4d4
+      - name: Verify every package before publication
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.3
+          python3 tools/verify-release.py artifacts "$VERSION" "$CHANNEL"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update-metadata
+          path: artifacts/update-yml/*.yml
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [version, prepare]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Upload to a draft before making the release public
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          artifacts-path: artifacts
-          tag: ${{ github.ref_name }}
-          release-type: ${{ needs.version.outputs.release-type }}
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_TYPE: ${{ needs.version.outputs.release-type }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_TYPE" == prerelease ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${flags[@]}" \
+            --title "NOMAD $VERSION" --notes-file "docs/releases/$VERSION.md"
+          shopt -s globstar
+          gh release upload "$GITHUB_REF_NAME" artifacts/release-assets-*/**/*.* artifacts/update-metadata/*.yml
+          gh release edit "$GITHUB_REF_NAME" --draft=false

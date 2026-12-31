@@ -1,6 +1,6 @@
 # NOMAD documentation
 
-These guides describe the development build.
+These guides cover NOMAD 0.2.0 for Windows and [Linux (beta)](linux.md). Both platforms use the same version.
 
 ## For players
 

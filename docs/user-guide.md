@@ -179,7 +179,8 @@ Press **Ctrl ,** and search for a setting. **All profiles** shows general settin
 
 - **Registry** lets you add, disable or remove extra mod sources. Use only registries you trust.
 - **Appearance** controls the theme, row height, text size, animations, mod initials and opening page. **Servers** can hide the unfinished Servers page.
-- **About and updates > Update NOMAD** defaults to **Tell me**. Choose **By itself** to install updates automatically where supported, or **Never** to stop startup checks. **Look now** checks without installing. For Windows portable and ZIP builds, or when automatic updates are unavailable, download the new package from [Releases](https://github.com/scramd/NOMAD/releases).
+- **About and updates > Update NOMAD** defaults to **Tell me**. Choose **By itself** to install updates automatically where supported, or **Never** to stop startup checks. **Look now** checks without installing.
+- The portable Windows EXE and Flatpak cannot check for updates, so neither **Tell me** nor **Look now** can notify you. Both ZIP builds can notify you but cannot install updates. For all four packages, use **Releases page** in the same section to download the new version.
 - **Get test versions of NOMAD** opts into prereleases of the manager. It does not change which mod versions you see.
 - **Agent access** is optional. Read [Temporary agent access](agent-access.md) before granting permissions.
 - **Danger zone > Reset all NOMAD settings** keeps mods, profiles, the game folder and the mod store location. It clears added registries and each profile's NOMAD setting overrides. To empty the Library instead, see [Remove mods or NOMAD](#stop-using-nomad).

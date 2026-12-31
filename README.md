@@ -4,7 +4,12 @@ NOMAD (Nuclear Option Mod Archive & Deployment) lets you find, install and updat
 
 ## Download
 
-There’s no installer yet. You can [build NOMAD from source](docs/development.md#build-and-run). The first [release](https://github.com/scramd/NOMAD/releases) will support Windows, with [native Linux and Proton](docs/linux.md) in beta.
+[Download NOMAD from Releases](https://github.com/scramd/NOMAD/releases). **Windows is stable. Linux support is in beta.** Both use the same version. If you see no release, no public build is available yet. You can [build from source](docs/development.md#build-and-run).
+
+- **Windows x64:** Choose the **MSI** for a normal installation. It can ask for administrator permission. For a portable copy, choose the portable EXE or extract the Windows ZIP. The Windows builds are unsigned, so Windows may warn you about an unknown publisher.
+- **Linux x86-64:** Choose the **AppImage** for a standalone app. Make the file executable before opening it. DEB, RPM, Flatpak and ZIP packages are also available. See [native Linux and Proton setup](docs/linux.md) before playing. Leave **Get test versions of NOMAD** off for normal releases.
+
+Download updates manually for the portable EXE, Flatpak and both ZIPs. The portable EXE and Flatpak cannot check for updates. NOMAD has separate settings from NNOMM and NOMM. Do not manage the same game folder with two managers at once.
 
 ## Start in four steps
 
