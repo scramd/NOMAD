@@ -74,6 +74,7 @@ class RealGameFolder(
     override var applySucceeded = false
         private set
 
+    private var reportProfileId: String? = null
     private val conflictsFlow =
         kotlinx.coroutines.flow.MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     override val placementConflicts = conflictsFlow
@@ -565,6 +566,13 @@ class RealGameFolder(
         withContext(Dispatchers.IO) {
             guarded {
                 applySucceeded = false
+                // Running and ownership checks can stop placement before either report refreshes.
+                // Keep pending errors for a retry, but never carry them into another profile.
+                if (reportProfileId != plan.profileId) {
+                    reportProfileId = plan.profileId
+                    problemFlow.value = emptyMap()
+                    conflictsFlow.value = emptyMap()
+                }
                 if (running()) return@guarded
                 val game = root(plan.folder ?: return@guarded)
                 recoverTransactions(home.resolve("game-transactions"), notice = notice)

@@ -214,15 +214,18 @@ class LibraryKeysTest {
             d.press(Key.Spacebar)
             assertEquals(!isOn(before, ids[1]), isOn(d.store.state.value, ids[1]))
             assertEquals(isOn(before, ids[0]), isOn(d.store.state.value, ids[0]))
+            // Focus follows the row into Disabled, but the viewport stays at the top.
+            assertEquals(ids[1], d.model.ui.library.focusedId)
+            assertContains(d.controls(), "Select ${before.mod(ids[0]).name}")
             d.press(Key.Enter)
             assertEquals(ids[1], d.model.ui.panel?.modId)
             d.press(Key.Escape)
 
             d.press(Key.Delete)
             assertEquals(ids - ids[1], libList(d.store.state.value))
-            // The next mod takes the focus.
+            // The next disabled mod takes the focus, not the next row at the old position.
             d.press(Key.Enter)
-            assertEquals(ids[2], d.model.ui.panel?.modId)
+            assertEquals(ids.first { !isOn(before, it) }, d.model.ui.panel?.modId)
         }
     }
 

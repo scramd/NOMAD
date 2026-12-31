@@ -41,11 +41,13 @@ fun ModPanel(ref: PanelRef) {
         val dispose = model.store.metadataVisible(ref.modId)
         onDispose { dispose() }
     }
-    val state by
+    val active by
         remember(model) {
                 model.store.state.map { it.copy(toasts = emptyList()) }.distinctUntilChanged()
             }
             .collectAsState(model.store.state.value)
+    val state = model.editingState(active)
+    val inUse = state.profileId == active.profileId
     val mod = state.catalog.firstOrNull { it.id == ref.modId } ?: return
     val memory = remember(model) { memories.getOrPut(model) { PanelMemory() } }
     val tab = if (mod.localFile != null) PanelTab.About else ref.tab
@@ -110,19 +112,19 @@ fun ModPanel(ref: PanelRef) {
                     }
                     installed == null ->
                         InstallButton(latest?.sizeKb?.let(::size).orEmpty(), !action.disabled) {
-                            model.store.install(mod.id)
+                            model.store.install(mod.id, p = profile.id)
                         }
                     installed.fileMissing && mod.localFile == null ->
-                        Button("Repair", { model.store.repair(mod.id) }, kind = ButtonKind.Line)
+                        Button("Repair", { model.store.repair(mod.id, p = profile.id) }, kind = ButtonKind.Line)
                     hasUpdate(state, mod.id) && available != null ->
                         Button(
                             "Update to ${available.version}",
-                            { model.store.update(mod.id) },
+                            { model.store.update(mod.id, profile.id) },
                             kind = ButtonKind.Upd,
                             size = ControlSize.Large,
                             enabled = !action.disabled,
                         )
-                    mod.localFile != null ->
+                    inUse && mod.localFile != null ->
                         Button(
                             "Replace the file",
                             { model.replaceLocal(mod.id) },
@@ -140,7 +142,7 @@ fun ModPanel(ref: PanelRef) {
                     ) {
                         Switch(
                             isOn(state, mod.id),
-                            { model.store.toggle(mod.id) },
+                            { model.store.toggle(mod.id, profile.id) },
                             description = "On in ${profile.name}",
                         )
                         Label(
@@ -170,11 +172,7 @@ fun ModPanel(ref: PanelRef) {
                 .filter { it.kind != nomad.core.model.ProblemKind.INFO }
                 .forEach { problem ->
                     PanelMenu(
-                        problemFixes(state, mod.id, problem).map { fix ->
-                            MenuEntry.Item(fix.label, icon = nomad.ui.library.fixIcon(fix), danger = fix.danger) {
-                                model.perform(fix.action)
-                            }
-                        }
+                        nomad.ui.library.fixItems(model, state, mod.id, problem)
                     ) { expand ->
                         val ink =
                             if (problem.kind == nomad.core.model.ProblemKind.DANGER) c.danger
@@ -308,7 +306,7 @@ fun ModPanel(ref: PanelRef) {
                                         action = {
                                             Button(
                                                 "Install ${pre.version}",
-                                                { model.store.changeVersion(mod.id, pre.version) },
+                                                { model.store.changeVersion(mod.id, pre.version, profile.id) },
                                                 size = ControlSize.Small,
                                             )
                                         },
@@ -331,8 +329,8 @@ fun ModPanel(ref: PanelRef) {
                                 if (multi)
                                     state.profiles.forEach { p ->
                                         Kv {
-                                            Label(p.name)
-                                            Spacer(Modifier.weight(1f))
+                                            val editable = inUse || p.id != active.profileId
+                                            KitLabel(if (editable) p.name else "${p.name} (in use)", Modifier.weight(1f), maxLines = 1)
                                             if (mod.localFile == null && isOn(state, mod.id, p.id))
                                                 Label(
                                                     verOf(state, mod.id, p.id).orEmpty(),
@@ -343,16 +341,18 @@ fun ModPanel(ref: PanelRef) {
                                             Switch(
                                                 isOn(state, mod.id, p.id),
                                                 { model.store.toggle(mod.id, p.id) },
+                                                enabled = editable,
                                                 description = "On in ${p.name}",
                                             )
                                         }
                                     }
                                 if (mod.localFile == null)
                                     Kv {
-                                        Label(
-                                            if (multi) "Version in ${profile.name}" else "Version"
+                                        KitLabel(
+                                            if (multi) "Version in ${profile.name}" else "Version",
+                                            Modifier.weight(1f),
+                                            maxLines = 2,
                                         )
-                                        Spacer(Modifier.weight(1f))
                                         if (packManaged(state, mod.id))
                                             Label(
                                                 "$version, set by the modpack",
@@ -379,7 +379,7 @@ fun ModPanel(ref: PanelRef) {
                                                         else ""
                                                 },
                                                 versions.indexOf(version),
-                                                { model.store.changeVersion(mod.id, versions[it]) },
+                                                { model.store.changeVersion(mod.id, versions[it], profile.id) },
                                                 modifier = Modifier.width(IntrinsicSize.Max),
                                                 height = 24.dp,
                                             )
@@ -401,21 +401,23 @@ fun ModPanel(ref: PanelRef) {
                                         }
                                         Switch(
                                             isPinned(state, mod.id),
-                                            { model.store.setPinned(mod.id, it) },
+                                            { model.store.setPinned(mod.id, it, profile.id) },
                                             description = "Keep version $version of ${mod.name}",
                                         )
                                     }
-                                Kv {
+                                Kv(line = inUse) {
                                     ActionLink("Open the mod folder", NnIcons.folder) {
-                                        model.openModFolder(mod.id)
+                                        model.openModFolder(mod.id, profile.id)
                                     }
-                                    Spacer(Modifier.weight(1f))
-                                    LinkButton(
-                                        "Open its settings file",
-                                        { model.openModSettings(mod.id) },
-                                    )
+                                    if (inUse) {
+                                        Spacer(Modifier.weight(1f))
+                                        LinkButton(
+                                            "Open its settings file",
+                                            { model.openModSettings(mod.id) },
+                                        )
+                                    }
                                 }
-                                Kv(line = false) {
+                                if (inUse) Kv(line = false) {
                                     ActionLink(
                                         "Uninstall" +
                                             if (multi && mod.localFile == null) " (all profiles)"

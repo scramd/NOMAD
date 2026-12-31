@@ -587,6 +587,49 @@ class Review6ProbeTest {
     }
 
     @Test
+    fun earlyPlacementExitKeepsOnlyTheSameProfilesReports() = runBlocking {
+        val home = temp()
+        val g = game()
+        var running = false
+        val notices = mutableListOf<String>()
+        val folder =
+            RealGameFolder(
+                home,
+                RealModStore(home),
+                noNet,
+                running = { running },
+                notice = { notices += it },
+            )
+        // Folder names collide case-insensitively, before any payload needs to be placed.
+        val first = plan(g, mapOf("Same" to "1", "same" to "1"))
+        val other = first.copy(profileId = "other")
+        folder.apply(first)
+        assertEquals(first.versions.keys, folder.applyProblems.value.keys)
+        assertEquals(first.versions.keys, folder.placementConflicts.value.keys)
+
+        running = true
+        folder.apply(first)
+        assertEquals(first.versions.keys, folder.applyProblems.value.keys)
+        assertEquals(first.versions.keys, folder.placementConflicts.value.keys)
+        folder.apply(other)
+        assertFalse(folder.applySucceeded)
+        assertTrue(folder.applyProblems.value.isEmpty())
+        assertTrue(folder.placementConflicts.value.isEmpty())
+
+        running = false
+        folder.apply(first)
+        assertEquals(first.versions.keys, folder.applyProblems.value.keys)
+        assertEquals(first.versions.keys, folder.placementConflicts.value.keys)
+        g.resolve("BepInEx/plugins/.nnomm-state.json").deleteExisting()
+        g.resolve("BepInEx/plugins/.nnomm-state.json.bak").deleteIfExists()
+        folder.apply(other)
+        assertTrue(notices.last().startsWith("Ownership is missing"))
+        assertFalse(folder.applySucceeded)
+        assertTrue(folder.applyProblems.value.isEmpty())
+        assertTrue(folder.placementConflicts.value.isEmpty())
+    }
+
+    @Test
     fun placementCollisionOverwritesNothingAndDoesNotBlockOtherMods() = runBlocking {
         for (alreadyInGame in listOf(false, true)) {
             val home = temp()

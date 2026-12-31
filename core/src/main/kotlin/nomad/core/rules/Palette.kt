@@ -48,8 +48,8 @@ fun palItems(s: AppState, query: String): List<PaletteItem> {
                 .map {
                     PaletteItem(
                         "Profiles",
-                        if (q.isEmpty()) "Use ${it.name}" else it.name,
-                        if (q.isEmpty()) "" else "Use this profile",
+                        if (q.isEmpty()) "View ${it.name}" else it.name,
+                        if (q.isEmpty()) "" else "View this profile",
                         UiAction("useProfile", it.id),
                     )
                 }

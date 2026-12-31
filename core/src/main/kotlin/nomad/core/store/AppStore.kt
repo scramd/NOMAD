@@ -67,6 +67,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     private var appliedPlan: GamePlan? = null
     private var applyPending = false
     private var queuedLoaderRequest = false
+    private var waitingForProfilePlacement = false
 
     // Preserve disk mutation order, including an Undo issued before remove finishes.
     private val diskQueue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -142,12 +143,22 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     private val conflictObserver =
         io.gameFolder.placementConflicts?.let { flow ->
             worker.launch {
-                flow.collect { value -> change { it.copy(placementConflicts = value) } }
+                flow.collect { value ->
+                    change {
+                        if (waitingForProfilePlacement) it else it.copy(placementConflicts = value)
+                    }
+                }
             }
         }
     private val placementObserver =
         io.gameFolder.applyProblems?.let { flow ->
-            worker.launch { flow.collect { value -> change { it.copy(applyProblems = value) } } }
+            worker.launch {
+                flow.collect { value ->
+                    change {
+                        if (waitingForProfilePlacement) it else it.copy(applyProblems = value)
+                    }
+                }
+            }
         }
     private val launcherObserver =
         worker.launch {
@@ -379,7 +390,19 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     }
 
     private fun change(f: (AppState) -> AppState) {
-        synchronized(lock) { mutable.value = f(mutable.value) }
+        synchronized(lock) {
+            val old = mutable.value
+            val next = f(old)
+            mutable.value =
+                if (
+                    old.profileId != next.profileId &&
+                        (next.gameRunning || io.launcher.running.value)
+                ) {
+                    // Until exit the placement reports still describe the previous profile.
+                    waitingForProfilePlacement = true
+                    next.copy(applyProblems = emptyMap(), placementConflicts = emptyMap())
+                } else next
+        }
     }
 
     private fun background(block: suspend () -> Unit) =
@@ -536,6 +559,18 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
         val plan = gamePlan(snapshot)
         io.gameFolder.apply(plan)
+        synchronized(lock) {
+            if (waitingForProfilePlacement && state.value.profileId == plan.profileId) {
+                waitingForProfilePlacement = false
+                // Identical errors in the new profile do not cause another StateFlow emission.
+                change {
+                    it.copy(
+                        applyProblems = io.gameFolder.applyProblems?.value.orEmpty(),
+                        placementConflicts = io.gameFolder.placementConflicts?.value.orEmpty(),
+                    )
+                }
+            }
+        }
         if (io.gameFolder.applySucceeded) {
             synchronized(lock) { appliedPlan = plan }
             change { it.copy(deferredModChange = false) }
@@ -544,9 +579,16 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
-    private fun applyAndSave(force: Boolean = false, allowLoader: Boolean = false) {
-        if (io.persistence == null) background { io.settingsFile.write(state.value.settings) }
+    private fun applyAndSave(
+        profile: String? = null,
+        force: Boolean = false,
+        allowLoader: Boolean = false,
+    ) {
+        saveSettings()
         synchronized(lock) {
+            // Persistence observes all profiles. An inactive edit must not retry a pending
+            // deployment or attach a loader request to another profile's queued apply.
+            if (profile != null && profile != state.value.profileId) return
             queuedLoaderRequest = queuedLoaderRequest || allowLoader
             if (applyPending) return
             if (
@@ -604,6 +646,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
+    // Rules such as dependencyClosure read the profile's selected artifacts from AppState.
+    // Project only for reads; never publish this copy or use it for deployment.
+    private fun AppState.forProfile(p: String) = if (p == profileId) this else copy(profileId = p)
+
     private fun queue(
         id: String,
         kind: DownloadKind,
@@ -613,7 +659,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         with: List<String> = emptyList(),
     ) {
         synchronized(lock) {
-            val s = state.value
+            val s = state.value.forProfile(p)
+            if (s.profiles.none { it.id == p }) return
             val requested = version ?: availableVersion(s, id)?.version
             if (requested == null) {
                 toast("No version of ${s.mod(id).name} is available")
@@ -630,6 +677,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         return@background
                     }
                     change {
+                        if (it.profiles.none { profile -> profile.id == p }) return@change it
                         setProfileMod(
                             it,
                             id,
@@ -638,9 +686,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             version = requested,
                         )
                     }
-                    applyAndSave(
-                        allowLoader = kind == DownloadKind.INSTALL && p == state.value.profileId
-                    )
+                    applyAndSave(p, allowLoader = kind == DownloadKind.INSTALL)
                 }
                 return
             }
@@ -831,7 +877,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     )
                                 else if (kind == DownloadKind.UPDATE)
                                     toast(
-                                        "Updated ${x.name} to ${v}",
+                                        "Updated ${x.name} to $v${inactiveProfileSuffix(p)}",
                                         "What's new",
                                         UiAction("openMod", id, "new"),
                                     )
@@ -839,12 +885,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     toast(
                                         "Installed ${x.name} and turned it on in ${state.value.profile(p).name}",
                                         "Undo",
-                                        undo = { uninstallSilently(listOf(id) + with) },
+                                        undo = { undoInstall(listOf(id) + with, p) },
                                     )
                             }
                             applyAndSave(
-                                allowLoader =
-                                    kind == DownloadKind.INSTALL && p == state.value.profileId,
+                                p,
+                                allowLoader = kind == DownloadKind.INSTALL,
                                 force =
                                     kind in setOf(DownloadKind.REPAIR, DownloadKind.REPAIRPROBLEM),
                             )
@@ -1118,20 +1164,13 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     }
 
     private fun undoAtomicInstall(
-        targetId: String,
         profileId: String,
-        newlyInstalledDeps: List<String>,
+        newMods: Set<String>,
         previousDepStates: Map<String, ProfileMod>,
         committedDepStates: Map<String, ProfileMod>,
         preExistingDependentsByDep: Map<String, Set<String>>,
     ) {
         val current = state.value
-        val activeBatchDepIdsAllProfiles =
-            synchronized(lock) {
-                (batchItems.values.flatten().map { it.first } +
-                        batchAllDeps.values.flatMap { it.second })
-                    .toSet()
-            }
         val activeBatchDepIdsThisProfile =
             synchronized(lock) {
                 (batchItems.values.flatten().filter { it.second == profileId }.map { it.first } +
@@ -1143,13 +1182,13 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 depId in current.installed &&
                     current.installed[depId]?.profiles?.get(profileId) == committedDepStates[depId]
             }
-        val newDepSet = newlyInstalledDeps.toSet()
-        val allUndoCandidates = setOf(targetId) + newDepSet + candidatePrevRestore.keys
+        val allUndoCandidates = newMods + candidatePrevRestore.keys
         fun reachableFrom(st: AppState, roots: Collection<Pair<String, String?>>): Set<String> {
             val out = mutableSetOf<String>()
+            val profile = st.forProfile(profileId)
             for ((rootId, ver) in roots) {
                 out += rootId
-                dependencyClosure(st, rootId, ver).forEach { out += it.id }
+                dependencyClosure(profile, rootId, ver).forEach { out += it.id }
             }
             return out
         }
@@ -1171,7 +1210,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         pinned = targetState.pinned,
                     )
             }
-            for (depId in newlyInstalledDeps) {
+            for (depId in newMods) {
                 if (depId !in next.installed) continue
                 next = setProfileMod(next, depId, profileId, on = depId in kept)
             }
@@ -1182,7 +1221,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         while (grew) {
             grew = false
             val tentative = stateWithKept(current, keptInThisProfile)
-            for (depId in candidatePrevRestore.keys + newlyInstalledDeps) {
+            for (depId in allUndoCandidates) {
                 if (depId in keptInThisProfile) continue
                 if (depId in activeBatchDepIdsThisProfile) {
                     keptInThisProfile += depId
@@ -1193,13 +1232,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 val roots =
                     tentative.installed.keys
                         .filter { otherId ->
-                            otherId != targetId &&
-                                otherId !in preExisting &&
+                            otherId !in preExisting &&
                                 (otherId !in allUndoCandidates ||
                                     otherId in keptInThisProfile ||
                                     (otherId in candidatePrevRestore &&
                                         candidatePrevRestore.getValue(otherId).on &&
-                                        depId in newDepSet)) &&
+                                        depId in newMods)) &&
                                 isOn(tentative, otherId, profileId)
                         }
                         .map { it to verOf(tentative, it, profileId) } +
@@ -1232,27 +1270,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 next
             }
         }
-        val afterRestore = state.value
-        val toUninstall = mutableListOf(targetId)
-        val toTurnOffOnly = mutableListOf<String>()
-        for (depId in newlyInstalledDeps) {
-            if (depId in keptInThisProfile) continue
-            val usedInOtherProfile =
-                afterRestore.profiles.any { it.id != profileId && isOn(afterRestore, depId, it.id) }
-            if (!usedInOtherProfile && depId !in activeBatchDepIdsAllProfiles) {
-                toUninstall += depId
-            } else if (depId !in activeBatchDepIdsThisProfile) {
-                toTurnOffOnly += depId
-            }
-        }
-        if (toTurnOffOnly.isNotEmpty()) {
-            change { st ->
-                toTurnOffOnly.fold(st) { acc, depId ->
-                    setProfileMod(acc, depId, profileId, on = false)
-                }
-            }
-        }
-        uninstallSilently(toUninstall)
+        undoInstall(newMods.filterNot { it in keptInThisProfile }, profileId)
     }
 
     private fun queueAtomic(
@@ -1265,7 +1283,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     ): Boolean {
         require(kind == DownloadKind.INSTALL || kind == DownloadKind.UPDATE)
         synchronized(lock) {
-            val s = state.value
+            val s = state.value.forProfile(p)
+            if (s.profiles.none { it.id == p }) return false
             val (depPlans, allDeps, planError) = resolveDependencyPlan(s, id, targetVersion, p)
             val allDepIds = allDeps.map { it.id }
             if (planError != null) {
@@ -1385,9 +1404,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         toast(it)
                         return@background
                     }
-                    applyAndSave(
-                        allowLoader = kind == DownloadKind.INSTALL && p == state.value.profileId
-                    )
+                    applyAndSave(p, allowLoader = kind == DownloadKind.INSTALL)
                 }
                 return true
             }
@@ -1546,7 +1563,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         }
                         var finished = false
                         var commitConflict: String? = null
-                        val committedNewDeps = mutableListOf<String>()
+                        val committedNewMods = mutableSetOf<String>()
                         val committedPrevDeps = mutableMapOf<String, ProfileMod>()
                         val committedAfterDeps = mutableMapOf<String, ProfileMod>()
                         val preExistingDepUsers = mutableMapOf<String, Set<String>>()
@@ -1605,10 +1622,11 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                 }
                             }
                             finished = true
-                            committedNewDeps.clear()
+                            committedNewMods.clear()
                             committedPrevDeps.clear()
                             committedAfterDeps.clear()
                             preExistingDepUsers.clear()
+                            val profile = st.forProfile(p)
                             for (depId in allDepIds) {
                                 preExistingDepUsers[depId] =
                                     st.installed.keys
@@ -1616,7 +1634,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                             otherId != id &&
                                                 isOn(st, otherId, p) &&
                                                 dependencyClosure(
-                                                        st,
+                                                        profile,
                                                         otherId,
                                                         verOf(st, otherId, p),
                                                     )
@@ -1634,7 +1652,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                         !existingDep.fileMissing &&
                                         existingVer.isNotEmpty() &&
                                         compareVersions(existingVer, dep.version) >= 0
-                                if (wasMissing) committedNewDeps += dep.id
+                                if (wasMissing) committedNewMods += dep.id
                                 else {
                                     val prev =
                                         existingDep.profiles[p]
@@ -1700,6 +1718,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     )
                                 } else {
                                     val old = next.installed[id]
+                                    // Another profile may have installed the target while this
+                                    // batch downloaded. Undo only the selection we commit here.
+                                    if (old == null) committedNewMods += id
+                                    else
+                                        committedPrevDeps[id] =
+                                            old.profiles[p] ?: ProfileMod(false, old.defaultVersion)
                                     val m =
                                         old
                                             ?: InstalledMod(
@@ -1723,6 +1747,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                         pinned = pinned,
                                     )
                                 }
+                            if (id in committedPrevDeps)
+                                committedAfterDeps[id] =
+                                    next.installed.getValue(id).profiles.getValue(p)
                             next.copy(
                                 downloads =
                                     next.downloads.map { d ->
@@ -1739,12 +1766,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                         if (finished && !quiet) {
                             if (kind == DownloadKind.UPDATE)
                                 toast(
-                                    "Updated ${x.name} to $targetVersion",
+                                    "Updated ${x.name} to $targetVersion${inactiveProfileSuffix(p)}",
                                     "What's new",
                                     UiAction("openMod", id, "new"),
                                 )
                             else {
-                                val undoNewDeps = committedNewDeps.toList()
+                                val undoNewMods = committedNewMods.toSet()
                                 val undoPrevDeps = committedPrevDeps.toMap()
                                 val undoAfterDeps = committedAfterDeps.toMap()
                                 val undoPreExisting = preExistingDepUsers.toMap()
@@ -1753,9 +1780,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                     "Undo",
                                     undo = {
                                         undoAtomicInstall(
-                                            id,
                                             p,
-                                            undoNewDeps,
+                                            undoNewMods,
                                             undoPrevDeps,
                                             undoAfterDeps,
                                             undoPreExisting,
@@ -1764,9 +1790,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                                 )
                             }
                         }
-                        applyAndSave(
-                            allowLoader = kind == DownloadKind.INSTALL && p == state.value.profileId
-                        )
+                        applyAndSave(p, allowLoader = kind == DownloadKind.INSTALL)
                     } catch (e: CancellationException) {
                         throw e
                     }
@@ -1804,8 +1828,8 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
-    fun install(id: String, quiet: Boolean = false) {
-        val s = state.value
+    fun install(id: String, quiet: Boolean = false, p: String = state.value.profileId) {
+        val s = state.value.forProfile(p)
         if (s.connection.kind == ConnectionKind.OFFLINE) return
         val version =
             availableVersion(s, id)
@@ -1813,11 +1837,11 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                     toast("No version of ${s.mod(id).name} is available")
                     return
                 }
-        queueAtomic(id, DownloadKind.INSTALL, s.profileId, version.version, quiet = quiet)
+        queueAtomic(id, DownloadKind.INSTALL, p, version.version, quiet = quiet)
     }
 
-    fun update(id: String) {
-        val s = state.value
+    fun update(id: String, p: String = state.value.profileId) {
+        val s = state.value.forProfile(p)
         if (s.connection.kind == ConnectionKind.OFFLINE) return
         val version =
             availableVersion(s, id)?.version
@@ -1825,15 +1849,18 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                     toast("No version of ${s.mod(id).name} is available")
                     return
                 }
-        queueAtomic(id, DownloadKind.UPDATE, s.profileId, version, quiet = false, pinned = false)
+        queueAtomic(id, DownloadKind.UPDATE, p, version, quiet = false, pinned = false)
     }
 
-    fun updateAll() {
-        updates(state.value).forEach(::update)
+    fun updateAll(p: String = state.value.profileId) {
+        val s = state.value.forProfile(p)
+        if (s.profiles.none { it.id == p }) return
+        updates(s).forEach { update(it, p) }
     }
 
     fun setPinned(id: String, pinned: Boolean, p: String = state.value.profileId) {
         val s = state.value
+        if (s.profiles.none { it.id == p }) return
         val installed = s.installed[id] ?: return
         if (installed.source == ModSource.LOCAL || packManaged(s, id, p)) return
         if (isPinned(s, id, p) == pinned) return
@@ -1854,25 +1881,34 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         refreshRegistry(announce = true)
     }
 
-    fun paletteToggle(id: String) {
-        toggle(id)
+    fun paletteToggle(id: String, p: String = state.value.profileId) {
+        toggle(id, p)
         val s = state.value
+        val profile = s.profiles.find { it.id == p } ?: return
         toast(
-            "${s.mod(id).name} is ${if(isOn(s,id))"on" else "off"}" +
-                if (s.settings.bool("showProfiles") && s.profiles.size > 1)
-                    " in ${s.profile().name}"
+            "${s.mod(id).name} is ${if(isOn(s,id,p))"on" else "off"}" +
+                if (s.settings.bool("showProfiles") && s.profiles.size > 1) " in ${profile.name}"
                 else ""
         )
     }
 
-    fun cancelDownload(id: String) {
+    private fun inactiveProfileSuffix(p: String): String {
+        val s = state.value
+        if (p == s.profileId) return ""
+        return s.profiles.find { it.id == p }?.let { " in ${it.name}" }.orEmpty()
+    }
+
+    /**
+     * A queue row names one version in one profile. Uninstall cancels every version and profile.
+     */
+    fun cancelDownload(id: String, profile: String? = null, version: String? = null) {
+        fun matches(mod: String, p: String, v: String) =
+            mod == id && (profile == null || p == profile) && (version == null || v == version)
         val rowsToRemove = mutableSetOf<Triple<String, String, String>>()
         synchronized(lock) {
             val matchingBatches =
                 batchItems.entries
-                    .filter { (targetKey, items) ->
-                        targetKey.startsWith("$id/") || items.any { it.first == id }
-                    }
+                    .filter { (_, items) -> items.any { matches(it.first, it.second, it.third) } }
                     .map { it.key to it.value }
             for ((targetKey, items) in matchingBatches) {
                 batchItems.remove(targetKey)
@@ -1886,18 +1922,22 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                     }
                 }
             }
+            for (row in state.value.downloads) {
+                if (matches(row.id, row.profile, row.version))
+                    jobs["${row.id}/${row.version}/${row.profile}"]?.cancel()
+            }
             transfers
-                .filterKeys { it.startsWith("$id/") }
+                .filterKeys { if (version == null) it.startsWith("$id/") else it == "$id/$version" }
                 .forEach { (k, t) -> if (!isTransferUsedByOtherBatch(k, "")) t.cancel() }
-            jobs.filterKeys { it.startsWith("$id/") }.values.toList().forEach { it.cancel() }
-        }
-        change { st ->
-            st.copy(
-                downloads =
-                    st.downloads.filterNot { d ->
-                        d.id == id || Triple(d.id, d.profile, d.version) in rowsToRemove
-                    }
-            )
+            change { st ->
+                st.copy(
+                    downloads =
+                        st.downloads.filterNot { d ->
+                            matches(d.id, d.profile, d.version) ||
+                                Triple(d.id, d.profile, d.version) in rowsToRemove
+                        }
+                )
+            }
         }
     }
 
@@ -1907,25 +1947,51 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
 
     fun setOn(ids: List<String>, on: Boolean, p: String = state.value.profileId) {
         val before = state.value
+        if (before.profiles.none { it.id == p }) return
         change { s -> ids.fold(s) { acc, id -> setProfileMod(acc, id, p, on) } }
         if (ids.size > 1)
             toast(
-                "${if(on)"Turned on" else "Turned off"} ${ids.size} mods",
+                "${if(on)"Turned on" else "Turned off"} ${ids.size} mods${inactiveProfileSuffix(p)}",
                 "Undo",
                 undo = {
                     change { s ->
                         ids.fold(s) { acc, id -> setProfileMod(acc, id, p, isOn(before, id, p)) }
                     }
-                    applyAndSave()
+                    applyAndSave(p)
                 },
             )
-        applyAndSave(allowLoader = on && p == state.value.profileId)
+        applyAndSave(p, allowLoader = on)
     }
 
     fun toggle(id: String, p: String = state.value.profileId) =
         setOn(listOf(id), !isOn(state.value, id, p), p)
 
-    private fun uninstallSilently(ids: List<String>) {
+    private fun undoInstall(ids: List<String>, p: String) {
+        synchronized(lock) {
+            val s = state.value
+            // An off mod can still have a version choice. Already stored dependencies do
+            // not have a download row, so also check the full set each batch needs.
+            val (shared, remove) =
+                ids.partition { id ->
+                    val mod = s.installed[id]
+                    mod?.profiles?.any { (profile, choice) ->
+                        profile != p &&
+                            (choice.on || choice.pinned || choice.version != mod.defaultVersion)
+                    } == true ||
+                        batchAllDeps.values.any { (_, deps) -> id in deps } ||
+                        s.downloads.any {
+                            it.id == id && it.profile != p && it.status == DownloadStatus.ACTIVE
+                        }
+                }
+            if (shared.isNotEmpty())
+                change { st ->
+                    shared.fold(st) { acc, id -> setProfileMod(acc, id, p, on = false) }
+                }
+            if (remove.isNotEmpty()) uninstallSilently(remove, p) else applyAndSave(p)
+        }
+    }
+
+    private fun uninstallSilently(ids: List<String>, profile: String? = null) {
         io.modStore.protect(ids.toSet())
         val keepForRemoval = state.value.installed.filterKeys { it in ids }
         ids.forEach(::cancelDownload)
@@ -1944,11 +2010,11 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 toast(
                     "Could not uninstall the selected mods. They are still in your Library.",
                     "Retry",
-                    undo = { uninstall(ids) },
+                    undo = { if (profile == null) uninstall(ids) else undoInstall(ids, profile) },
                 )
             }
         }
-        applyAndSave()
+        applyAndSave(profile)
     }
 
     fun uninstall(ids: List<String>) {
@@ -1998,7 +2064,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
     }
 
     fun changeVersion(id: String, version: String, p: String = state.value.profileId) {
-        val s = state.value
+        val s = state.value.forProfile(p)
         if (verOf(s, id, p) == version) return
         if (
             s.mod(id).versions.none { it.version == version } &&
@@ -2020,11 +2086,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
-    fun repair(id: String, fromProblem: Boolean = false) {
+    fun repair(id: String, fromProblem: Boolean = false, p: String = state.value.profileId) {
         queue(
             id,
             if (fromProblem) DownloadKind.REPAIRPROBLEM else DownloadKind.REPAIR,
-            version = verOf(state.value, id),
+            p,
+            version = verOf(state.value, id, p),
         )
     }
 
@@ -2185,9 +2252,9 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
 
     fun deleteProfile(id: String) {
         if (id == "default") return
-        if (state.value.trouble != null) stopBrokenModTest()
+        if (id == state.value.profileId && state.value.trouble != null) stopBrokenModTest()
         val s = state.value
-        val p = s.profile(id)
+        val p = s.profiles.find { it.id == id } ?: return
         val index = s.profiles.indexOf(p)
         val wasInUse = s.profileId == id
         change {
@@ -2217,7 +2284,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             profileId = if (wasInUse && st.trouble == null) id else st.profileId,
                         )
                 }
-                applyAndSave()
+                applyAndSave(id)
             },
         )
         worker.launch {
@@ -2472,7 +2539,12 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
             toast("Needs a connection")
             return
         }
-        if (state.value.trouble != null) stopBrokenModTest()
+        if (mode == ImportMode.ADD && state.value.profiles.none { it.id == addTo }) return
+        if (
+            state.value.trouble != null &&
+                (mode == ImportMode.NEW || addTo == state.value.profileId)
+        )
+            stopBrokenModTest()
         val rows =
             importRows(
                     state.value,
@@ -2525,7 +2597,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         val included = includedLocals.filter { it in state.value.installed }
         if (included.isNotEmpty()) {
             change { s -> included.fold(s) { acc, id -> setProfileMod(acc, id, target, true) } }
-            applyAndSave(allowLoader = true)
+            applyAndSave(target, allowLoader = true)
         }
         var n = 0
         // A new profile may have got " (2)": messages name the profile that was made.
@@ -2551,7 +2623,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                     // registry no longer has the pack's. setOn would keep the profile's own
                     // version.
                     change { setProfileMod(it, r.id, target, true, r.packVersion) }
-                    applyAndSave(allowLoader = true)
+                    applyAndSave(target, allowLoader = true)
                 } else setOn(listOf(r.id), true, target)
                 if (
                     r.kind == PackKind.UP ||
@@ -2673,7 +2745,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
 
     /** Updates the profile [profileId] to [pack]. It does not need to be the profile in use. */
     fun updatePack(pack: Pack, profileId: String = state.value.profileId) {
-        if (state.value.trouble != null) stopBrokenModTest()
+        if (profileId == state.value.profileId && state.value.trouble != null) stopBrokenModTest()
         if (state.value.connection.kind == ConnectionKind.OFFLINE) {
             toast("Needs a connection")
             return
@@ -2824,7 +2896,7 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                             },
             )
         }
-        applyAndSave()
+        saveSettings()
     }
 
     private fun localChange(path: String, replaceId: String? = null, block: suspend () -> Unit) {
@@ -2929,10 +3001,10 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
         }
     }
 
-    fun addLocal(path: String) {
-        val p = state.value.profileId
+    fun addLocal(path: String, p: String = state.value.profileId) {
         localChange(path) {
             val (mod, installed) = io.modStore.addLocal(path)
+            if (state.value.profiles.none { it.id == p }) return@localChange
             if (mod.id in state.value.installed) {
                 toast("${mod.name} is already in your Library")
                 return@localChange
@@ -2951,11 +3023,11 @@ class AppStore(initial: AppState, val io: AppIo, scope: CoroutineScope? = null) 
                 )
             }
             toast(
-                "Added ${shortName(installed.fileName ?: mod.name)} to your Library and turned it on",
+                "Added ${shortName(installed.fileName ?: mod.name)} to your Library and turned it on${inactiveProfileSuffix(p)}",
                 "Undo",
-                undo = { uninstallSilently(listOf(mod.id)) },
+                undo = { undoInstall(listOf(mod.id), p) },
             )
-            applyAndSave(allowLoader = true)
+            applyAndSave(p, allowLoader = true)
         }
     }
 

@@ -20,14 +20,17 @@ class ShellContractTest {
             // Up from the first item goes round to the last one.
             d.press(Key.K, ctrl = true)
             val last = palItems(d.store.state.value, "").last()
-            assertEquals("Use Friday squad", last.label)
+            assertEquals("View Friday squad", last.label)
             d.press(Key.DirectionUp)
             d.press(Key.Enter)
             assertNull(d.model.ui.overlay)
-            assertEquals("friday", d.store.state.value.profileId)
+            assertEquals("friday", d.model.libraryState().profileId)
+            assertEquals("default", d.store.state.value.profileId)
 
             d.press(Key.K, ctrl = true)
-            repeat(palItems(d.store.state.value, "").indexOfFirst { it.label == "Browse" }) {
+            val viewed = d.model.libraryState()
+            val available = palItems(viewed, "").filter { d.model.canPerform(it.action, viewed.profileId) }
+            repeat(available.indexOfFirst { it.label == "Browse" }) {
                 d.press(Key.DirectionDown)
             }
             d.press(Key.Enter)

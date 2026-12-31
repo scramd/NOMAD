@@ -87,7 +87,7 @@ class ImportDialog(private val model: AppModel) : Overlay {
         val profilesShown = state.settings.bool("showProfiles")
         val mode = if (!profilesShown || model.ui.importMode == "add") ImportMode.ADD else ImportMode.NEW
         // The profile that "Add the mods" puts them in; any profile, not only the one in use.
-        var chosen by remember { mutableStateOf(state.profileId) }
+        var chosen by remember { mutableStateOf(model.editingState(state).profileId) }
         val addTo = chosen.takeIf { id -> profilesShown && state.profiles.any { it.id == id } } ?: state.profileId
         val addName = state.profile(addTo).name
         val rows =
@@ -144,7 +144,7 @@ class ImportDialog(private val model: AppModel) : Overlay {
                         includedLocals = selectedLocalIds.toList(),
                         addTo = addTo,
                     )
-                    model.ui.go(Page.Library)
+                    model.viewProfile(if (mode == ImportMode.NEW) target else addTo)
                     model.ui.library.filter = "all"
                     model.closeOverlay()
                 } catch (e: CancellationException) {

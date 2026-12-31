@@ -106,7 +106,23 @@ class SidebarProfilesTest {
             d.click("Friday squad") { all -> all.maxBy { it.y } }
             assertEquals(menu, d.menu())
             d.click("Hardcore sim")
+            assertEquals("hardcore", d.model.libraryState().profileId)
+            assertEquals("friday", d.store.state.value.profileId)
+            d.click("Use this profile")
             assertEquals("hardcore", d.store.state.value.profileId)
+        }
+    }
+
+    @Test
+    fun theNarrowSelectorOpensTheLibraryWithoutUsingTheProfile() {
+        DialogScene("page=library", width = 760).use { d ->
+            d.click("Default") { it.maxBy { point -> point.x } }
+            d.click("Hardcore sim")
+            assertEquals("default", d.store.state.value.profileId)
+            assertEquals("hardcore", d.model.libraryState().profileId)
+            d.click("Use this profile")
+            assertEquals("hardcore", d.store.state.value.profileId)
+            assertFalse("Use this profile" in d.controls())
         }
     }
 }

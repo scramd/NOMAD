@@ -48,9 +48,8 @@ class NewProfileDialog(private val model: AppModel) : Overlay {
             if (!canCreate) return
             if (from == "pack") scope.launch { model.choosePack() }
             else {
-                model.store.newProfile(name, from == "copy", own)
+                model.viewProfile(model.store.newProfile(name, from == "copy", own))
                 model.ui.library.filter = "all"
-                model.ui.go(Page.Library)
                 model.closeOverlay()
             }
         }
@@ -195,6 +194,10 @@ class ShareDialog(private val model: AppModel) : Overlay {
     @Composable
     override fun Content() {
         val state by model.store.state.collectAsState()
+        if (state.profiles.none { it.id == profile.id }) {
+            LaunchedEffect(profile.id) { model.closeOverlay() }
+            return
+        }
         // A profile shared before starts with what the player entered then.
         val last = profile.lastShare
         var name by remember { mutableStateOf(last?.name ?: profile.name) }
@@ -208,8 +211,8 @@ class ShareDialog(private val model: AppModel) : Overlay {
         val scope = rememberCoroutineScope()
         val on = state.installed.keys.filter { isOn(state, it, profile.id) }
         val locals = on.filter { state.installed[it]?.source == ModSource.LOCAL }
-        val problems = on.count { hasProblem(state.copy(profileId = profile.id,
-                                                game = if (profile.id != state.profileId && state.settings.bool("ownSettingsP", profile.id)) state.game.copy(folder = null) else state.game), it) }
+        val shared = state.profileView(profile.id)
+        val problems = on.count { hasProblem(shared, it) }
         // The pack name and version make the file name, so neither may be blank.
         val canSave = name.isNotBlank() && version.isNotBlank()
         fun save() {
@@ -243,8 +246,9 @@ class ShareDialog(private val model: AppModel) : Overlay {
                                 it.write(
                                     file.toPath(),
                                     pack,
-                                    state.copy(profileId = profile.id,
-                                        game = if (profile.id != state.profileId && state.settings.bool("ownSettingsP", profile.id)) state.game.copy(folder = null) else state.game),
+                                    if (profile.id != state.profileId && state.settings.bool("ownSettingsP", profile.id))
+                                        shared.copy(game = shared.game.copy(folder = null))
+                                    else shared,
                                 )
                             }
                         }
@@ -307,8 +311,7 @@ class ShareDialog(private val model: AppModel) : Overlay {
                         Button(
                             "Show",
                             {
-                                model.ui.library.filter = "all"
-                            model.ui.go(Page.Library)
+                                model.viewProfile(profile.id)
                                 model.ui.library.filter = "prob"
                                 model.closeOverlay()
                             },

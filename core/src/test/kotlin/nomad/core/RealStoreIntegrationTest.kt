@@ -191,6 +191,12 @@ class RealStoreIntegrationTest {
             assertEquals("old", game.resolve("BepInEx/plugins/Existing/old.dll").readText())
             val other = store.newProfile("Other", copyCurrent = false)
             until { !placed.exists() }
+            store.toggle("m", "default")
+            store.awaitDiskIdle()
+            store.toggle("m", "default")
+            store.awaitDiskIdle()
+            assertEquals(other, store.state.value.profileId)
+            assertFalse(placed.exists(), "Editing Default must not deploy its mod into Other")
             store.useProfile("default")
             until { placed.exists() }
             store.uninstall(listOf("m"))

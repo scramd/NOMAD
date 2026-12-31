@@ -22,6 +22,7 @@ fun applyMockAddress(model: AppModel, address: String) {
     ui.page = Page.entries.firstOrNull { it.name.equals(p["page"], true) } ?: Page.Browse
     ui.mock = p["mock"] ?: "normal"
     p["prof"]?.let(model.store::useProfile)
+    if (ui.page == Page.Library) p["viewed"]?.let(model::viewProfile)
     p["theme"]?.let {
         model.store.setSetting("theme", JsonPrimitive(if (it == "light") "Light" else "Dark"))
     }

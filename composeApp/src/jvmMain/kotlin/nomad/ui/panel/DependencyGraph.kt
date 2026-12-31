@@ -24,7 +24,8 @@ class DependencyGraph(private val modId: String) : Overlay {
     @Composable
     override fun Content() {
         val model = LocalApp.current
-        val state by model.store.state.collectAsState()
+        val active by model.store.state.collectAsState()
+        val state = model.editingState(active)
         val theme = LocalNnTheme.current
         val history = remember(this) { mutableStateListOf(modId) }
         val root = history.last()
@@ -171,15 +172,16 @@ private fun DependencyAction(state: AppState, id: String) {
     when {
         action.percent != null -> DownloadPill(action.percent!! / 100f, action.label)
         installed == null || installed.fileMissing -> {
+            if (action.action?.let { !model.canPerform(it, state.profileId) } == true) return
             val offline = state.connection.kind == ConnectionKind.OFFLINE && state.mod(id).localFile == null
             val tip = if (offline) "Needs a connection" else action.tooltip
             val button = @Composable {
-                Button(action.label, { action.action?.let(model::perform) },
+                Button(action.label, { action.action?.let { model.perform(it, state.profileId) } },
                     size = ControlSize.Small, enabled = !offline && !action.disabled)
             }
             if (tip != null) Tooltip(tip, button) else button()
         }
-        !isOn(state, id) -> Button("Turn on", { model.store.setOn(listOf(id), true) },
+        !isOn(state, id) -> Button("Turn on", { model.store.setOn(listOf(id), true, state.profileId) },
             kind = ButtonKind.Line, size = ControlSize.Small)
     }
 }

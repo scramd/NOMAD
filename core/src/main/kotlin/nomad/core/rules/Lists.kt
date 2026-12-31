@@ -376,10 +376,27 @@ fun libList(
     }
 }
 
-data class LibraryModGroup(val key: String, val label: String, val ids: List<String>)
+data class LibraryModGroup(
+    val key: String,
+    val label: String,
+    val ids: List<String>,
+    val collapsible: Boolean = true,
+)
 
-fun libGroups(s: AppState, ids: List<String>, groupBy: LibraryGroup): List<LibraryModGroup> {
-    if (groupBy == LibraryGroup.NONE) return listOf(LibraryModGroup("all", "", ids))
+/** Split the already filtered, sorted rows without changing the order within a section. */
+fun libGroups(
+    s: AppState,
+    ids: List<String>,
+    groupBy: LibraryGroup,
+    pendingHere: Set<String> = emptySet(),
+): List<LibraryModGroup> {
+    if (groupBy == LibraryGroup.NONE) {
+        val (on, off) = ids.partition { isOn(s, it) || it in pendingHere }
+        return buildList {
+            if (on.isNotEmpty()) add(LibraryModGroup("on", "", on, collapsible = false))
+            if (off.isNotEmpty()) add(LibraryModGroup("off", "Disabled", off, collapsible = false))
+        }
+    }
     val currentGame = effectiveGameVersion(s)
     fun keyFor(id: String): String =
         when (groupBy) {
@@ -453,15 +470,21 @@ data class ModAction(
     val percent: Int? = null,
 )
 
+/** New installs share a placeholder. Updates must not hide another profile's version or actions. */
+fun activeModDownload(s: AppState, id: String, profile: String = s.profileId) =
+    s.downloads.firstOrNull {
+        it.id == id &&
+            it.status == DownloadStatus.ACTIVE &&
+            (it.profile == profile || id !in s.installed)
+    }
+
 fun modAction(s: AppState, id: String): ModAction {
-    s.downloads
-        .firstOrNull { it.id == id && it.percent < 100 && it.error == null }
-        ?.let {
-            return ModAction(
-                if (it.percent < 0) "Downloading" else "${it.percent}%",
-                percent = it.percent,
-            )
-        }
+    activeModDownload(s, id)?.let {
+        return ModAction(
+            if (it.percent < 0) "Downloading" else "${it.percent}%",
+            percent = it.percent,
+        )
+    }
     availableVersion(s, id)?.unavailableReason?.let {
         return ModAction("Unavailable", disabled = true, tooltip = it)
     }

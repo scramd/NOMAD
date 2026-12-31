@@ -23,12 +23,13 @@ import nomad.ui.theme.*
 class CommandPalette(private val model: AppModel) : Overlay {
     @Composable
     override fun Content() {
-        val state by remember(model) {
+        val active by remember(model) {
             model.store.state.map { it.copy(toasts = emptyList(), downloads = emptyList()) }.distinctUntilChanged()
         }.collectAsState(model.store.state.value)
+        val state = model.editingState(active)
         val view = model.ui.palette
-        val items = remember(state, view.query) {
-            val base = palItems(state, view.query)
+        val items = remember(state, active.profileId, view.query) {
+            val base = palItems(state, view.query).filter { model.canPerform(it.action, state.profileId) }
             val server = PaletteItem("Go to", "Servers", "", nomad.core.model.UiAction("navigate", "servers"))
             val match = fuzzy(view.query.trim(), "Servers")
             if (model.showServers() && (view.query.isBlank() || match != null)) {
@@ -49,15 +50,14 @@ class CommandPalette(private val model: AppModel) : Overlay {
             val action = if (alternative) item.alternative ?: item.action else item.action
             if (action.kind == ActionKind.OPENMOD) {
                 val installed = action.id in state.installed
-                if (
-                    model.ui.page !in listOf(Page.Library, Page.Browse) ||
-                        model.ui.page == Page.Library && !installed
-                )
-                    model.ui.go(if (installed) Page.Library else Page.Browse)
+                if (model.ui.page !in listOf(Page.Library, Page.Browse) && installed)
+                    model.viewProfile(state.profileId)
+                else if (!installed && state.profileId == active.profileId)
+                    model.ui.go(Page.Browse)
             }
-            model.perform(action)
+            model.perform(action, state.profileId)
         }
-        DisposableEffect(model, items, index) {
+        DisposableEffect(model, items, index, state.profileId, active.profileId) {
             val remove =
                 model.registerOverlayKeys("palette") { event ->
                     when (event.key) {

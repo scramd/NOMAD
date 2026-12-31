@@ -37,7 +37,9 @@ fun LibraryPage() {
                 .map { it.copy(toasts = emptyList(), downloads = emptyList()) }
                 .distinctUntilChanged()
         }
-    val s by stateFlow.collectAsState(model.store.state.value)
+    val active by stateFlow.collectAsState(model.store.state.value)
+    val s = remember(active, model.ui.libraryProfileId) { model.libraryState(active) }
+    val inUse = s.profileId == active.profileId
     val filter =
         LibraryFilter(
             view.filter,
@@ -49,45 +51,29 @@ fun LibraryPage() {
     val ids = remember(s, filter) { libList(s, filter) }
     // Mods that still download show as placeholders, in their place in the list.
     // An import into another profile also adds to the Library, so all profiles' downloads count.
-    val pending by
-        remember(model) {
-                model.store.state.map { pendingInstalls(it, null) to pendingInstalls(it).toSet() }.distinctUntilChanged()
-            }
-            .collectAsState(model.store.state.value.let { pendingInstalls(it, null) to pendingInstalls(it).toSet() })
+    val pending by key(s.profileId) {
+        fun downloads(state: AppState) =
+            pendingInstalls(state, null) to pendingInstalls(state, s.profileId).toSet()
+        remember(model) { model.store.state.map(::downloads).distinctUntilChanged() }
+            .collectAsState(downloads(model.store.state.value))
+    }
     val rows =
         remember(s, filter, pending) {
             if (pending.first.isEmpty()) ids else libList(s, filter, pending.first, pending.second)
         }
     val groups =
-        remember(s, rows, view.groupBy) {
-            if (view.groupBy == LibraryGroup.NONE) null else libGroups(s, rows, view.groupBy)
+        remember(s, rows, view.groupBy, pending.second) {
+            libGroups(s, rows, view.groupBy, pending.second)
         }
-    val visibleRows =
-        remember(rows, groups, view.collapsedGroups) {
-            if (groups == null) rows
-            else groups.filter { it.key !in view.collapsedGroups }.flatMap { it.ids }
+    val drawnIndexById =
+        remember(groups, view.collapsedGroups) {
+            libraryRowIndices(groups, view.collapsedGroups)
         }
     val visibleIds =
-        remember(visibleRows, s.installed) { visibleRows.filter { it in s.installed } }
-    val drawnIndexById =
-        remember(rows, groups, view.collapsedGroups) {
-            buildMap<String, Int> {
-                if (groups == null) {
-                    rows.forEachIndexed { idx, id -> put(id, idx + 1) }
-                } else {
-                    var idx = 1
-                    groups.forEach { group ->
-                        idx++ // group header row
-                        if (group.key !in view.collapsedGroups) {
-                            group.ids.forEach { id ->
-                                put(id, idx)
-                                idx++
-                            }
-                        }
-                    }
-                }
-            }
+        remember(drawnIndexById, s.installed) {
+            drawnIndexById.keys.filter { it in s.installed }
         }
+    val toggledId = view.rememberToggledMod(s)
     val counts = remember(s) { libCounts(s) }
     var previousInstalled by remember { mutableStateOf(s.installed.keys) }
     LaunchedEffect(s.installed) {
@@ -95,21 +81,16 @@ fun LibraryPage() {
         if (model.ui.panel?.modId in removed) model.ui.panel = null
         previousInstalled = s.installed.keys
     }
-    var selectionProfile by remember { mutableStateOf(s.profileId) }
-    LaunchedEffect(s.profileId) {
-        if (selectionProfile != s.profileId) {
-            view.selection = emptySet()
-            view.focusedId = null
-            view.anchorId = null
-            selectionProfile = s.profileId
-        }
-    }
+    // Never seed a new profile's keyboard target from the previous profile, even for one frame.
+    val selectionProfile = model.ui.selectionProfileId ?: s.profileId
     val selection =
-        remember(s.profileId) {
+        remember(s.profileId, inUse) {
             RowSelection<String>().apply {
-                selectAll(view.selection.toList())
-                view.anchorId?.let(::activate)
-                view.focusedId?.let(::focus)
+                if (selectionProfile == s.profileId) {
+                    selectAll(view.selection.toList())
+                    view.anchorId?.let(::activate)
+                    view.focusedId?.let(::focus)
+                }
             }
         }
     val listState = rememberLazyListState()
@@ -118,10 +99,18 @@ fun LibraryPage() {
     val field = remember { FocusedField({ view.query }, { view.query = "" }) }
     val t = LocalNnTheme.current
     val c = t.colors
-    LaunchedEffect(view.selection) {
-        if (selection.picked != view.selection) selection.selectAll(view.selection.toList())
+    LaunchedEffect(selection, view.selection) {
+        if (selectionProfile == s.profileId && selection.picked != view.selection)
+            selection.selectAll(view.selection.toList())
     }
     LaunchedEffect(selection) {
+        if (selectionProfile != s.profileId) {
+            // External activation or removal must not retarget an open menu or panel.
+            model.ui.dismissMenu?.invoke()
+            model.ui.panel = null
+            if (model.ui.overlayKind == "graph") model.closeOverlay()
+        }
+        model.ui.selectionProfileId = s.profileId
         snapshotFlow { Triple(selection.picked, selection.focused, selection.anchor) }
             .collect {
                 view.selection = it.first
@@ -133,12 +122,14 @@ fun LibraryPage() {
     // Maps each visible mod id to its exact LazyList item index (accounting for group headers).
     val currentDrawnIndex by rememberUpdatedState(drawnIndexById)
     fun toggle(all: Set<String>) {
-        val picked = all.filter { it in model.store.state.value.installed }.toSet()
+        val now = model.store.state.value
+        val picked = all.filter { it in now.installed }
         picked.forEach(view::seen)
         if (picked.isNotEmpty())
-            model.store.setOn(picked.toList(), !picked.all { isOn(model.store.state.value, it) })
+            model.store.setOn(picked, !picked.all { isOn(now, it, s.profileId) }, s.profileId)
     }
     fun remove(all: Set<String>) {
+        if (!inUse || s.profileId != model.store.state.value.profileId) return
         val picked = all.filter { it in model.store.state.value.installed }.toSet()
         if (picked.isEmpty()) return
         val index = currentIds.indexOf(selection.focused)
@@ -150,6 +141,7 @@ fun LibraryPage() {
     DisposableEffect(model, selection) {
         val keys =
             model.registerKeys(Page.Library) { event ->
+                if (model.libraryState().profileId != s.profileId) return@registerKeys false
                 val rows = currentIds
                 val index = rows.indexOf(selection.focused)
                 val picked = selection.picked.ifEmpty { setOfNotNull(selection.focused) }
@@ -223,12 +215,14 @@ fun LibraryPage() {
                     width = 112f,
                 )
                 if (s.settings.bool("showProfiles"))
-                    LibraryMenu({ profileMenuItems(model) }) { open ->
+                    LibraryMenu({ profileMenuItems(model, s) }) { open ->
                         LibraryProfileButton(s.profile().name, open)
                     }
+                if (!inUse)
+                    Button("Use this profile", { model.useProfile(s.profileId) }, icon = NnIcons.check)
                 Spacer(Modifier.weight(1f))
                 // Where Update all appears when there are updates, a quiet button looks for them.
-                if (counts.getValue("upd") == 0 && s.installed.isNotEmpty()) {
+                if (inUse && counts.getValue("upd") == 0 && s.installed.isNotEmpty()) {
                     val looking = s.connection.kind == nomad.core.model.ConnectionKind.LOADING
                     Button(
                         if (looking) "Looking for updates…" else "Look for updates",
@@ -246,27 +240,30 @@ fun LibraryPage() {
                     ) {
                         Button(
                             "Update all (${counts.getValue("upd")})",
-                            { model.store.updateAll() },
+                            { model.store.updateAll(s.profileId) },
                             kind = ButtonKind.Upd,
                             icon = NnIcons.up,
                         )
                     }
-                Button(
-                    "Add from a file",
-                    {
-                        scope.launch {
-                            model.acceptFiles(
-                                model.platform.chooseFiles(
-                                    "Add a mod from a file",
-                                    listOf("dll", "zip", "7z", "nommpack", "nomm.json"),
-                                    true,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        "Add from a file",
+                        {
+                            scope.launch {
+                                model.acceptFiles(
+                                    model.platform.chooseFiles(
+                                        "Add a mod from a file",
+                                        listOf("dll", "zip", "7z", "nommpack", "nomm.json"),
+                                        true,
+                                    ),
+                                    s.profileId,
                                 )
-                            )
-                        }
-                    },
-                    icon = NnIcons.plus,
-                )
-                LibraryMenu({ moreItems(model) }) { IconButton(NnIcons.more, "More", it) }
+                            }
+                        },
+                        icon = NnIcons.plus,
+                    )
+                    LibraryMenu({ moreItems(model, s) }) { IconButton(NnIcons.more, "More", it) }
+                }
             }
             if (s.installed.isEmpty() && pending.first.isEmpty()) {
                 LibraryEmpty(
@@ -320,10 +317,7 @@ fun LibraryPage() {
                     Select(
                         listOf("No groups", "By game version", "By category", "By author"),
                         LibraryGroup.entries.indexOf(view.groupBy),
-                        {
-                            view.groupBy = LibraryGroup.entries[it]
-                            view.collapsedGroups = emptySet()
-                        },
+                        { view.chooseGrouping(LibraryGroup.entries[it]) },
                         modifier = Modifier.width(IntrinsicSize.Max),
                         height = 28.dp,
                     )
@@ -363,7 +357,7 @@ fun LibraryPage() {
                             },
                         )
                     }
-                if (s.gameRunning)
+                if (inUse && s.gameRunning)
                     Note(
                         "Nuclear Option is running. Changes apply the next time you start the game.",
                         Modifier.padding(horizontal = 18.dp).padding(bottom = 10.dp),
@@ -379,7 +373,7 @@ fun LibraryPage() {
                             action = {
                                 Button(
                                     "See what changes",
-                                    { model.openOverlay("packupdate") },
+                                    { model.openOverlay("packupdate", s.profileId) },
                                     kind = ButtonKind.Upd,
                                     size = ControlSize.Small,
                                 )
@@ -389,7 +383,7 @@ fun LibraryPage() {
                 BoxWithConstraints(Modifier.weight(1f)) {
                     Column {
                         LibraryTable(
-                            rows,
+                            visibleIds,
                             Modifier.fillMaxSize(),
                             selection = selection,
                             state = listState,
@@ -413,6 +407,8 @@ fun LibraryPage() {
                                         },
                                         description = "Select all",
                                     )
+                                else if (column == "on" && view.groupBy == LibraryGroup.NONE)
+                                    Label("On", color = c.text3, size = 12f, maxLines = 1)
                                 else {
                                     val heading =
                                         mapOf(
@@ -444,11 +440,12 @@ fun LibraryPage() {
                                 }
                             },
                             cell = { id, column ->
-                                if (id in s.installed) LibraryCell(s, id, column, selection, visibleIds)
+                                if (id in s.installed)
+                                    LibraryCell(s, id, column, selection, visibleIds, id == toggledId)
                                 else PlaceholderCell(s, id, column)
                             },
                             rowMenu = { id ->
-                                val now = model.store.state.value
+                                val now = model.libraryState()
                                 if (id !in now.installed) browseItems(model, now, id)
                                 else if (id in selection.picked && selection.picked.size > 1)
                                     selectionItems(model, now, selection.picked, ::remove) {
@@ -503,12 +500,12 @@ fun LibraryPage() {
                 Label("${selection.picked.size} selected", weight = 600)
                 Button(
                     "Turn on",
-                    { model.store.setOn(selection.picked.toList(), true) },
+                    { model.store.setOn(selection.picked.toList(), true, s.profileId) },
                     size = ControlSize.Small,
                 )
                 Button(
                     "Turn off",
-                    { model.store.setOn(selection.picked.toList(), false) },
+                    { model.store.setOn(selection.picked.toList(), false, s.profileId) },
                     size = ControlSize.Small,
                 )
                 if (selection.picked.any { hasUpdate(s, it) })
@@ -517,12 +514,12 @@ fun LibraryPage() {
                         {
                             selection.picked
                                 .filter { hasUpdate(s, it) }
-                                .forEach(model.store::update)
+                                .forEach { model.store.update(it, s.profileId) }
                         },
                         size = ControlSize.Small,
                         kind = ButtonKind.Upd,
                     )
-                Tooltip(
+                if (inUse) Tooltip(
                     if (s.settings.bool("showProfiles") && s.profiles.size > 1)
                         "Removes the mods from this computer, for all profiles"
                     else "Removes the mods from this computer"
@@ -546,6 +543,7 @@ private fun LibraryCell(
     column: String,
     selection: RowSelection<String>,
     ids: List<String>,
+    toggled: Boolean,
 ) {
     val model = LocalApp.current
     val mod = s.mod(id)
@@ -569,7 +567,7 @@ private fun LibraryCell(
                 isOn(s, id),
                 {
                     model.ui.library.seen(id)
-                    model.store.toggle(id)
+                    model.store.toggle(id, s.profileId)
                 },
                 modifier = Modifier.alpha(if (isOn(s, id)) 1f else .8f),
                 description = "${if (isOn(s, id)) "Turn off" else "Turn on"} ${mod.name}",
@@ -586,7 +584,11 @@ private fun LibraryCell(
         "name" ->
             LibraryNameCell(
                 mod.name,
-                fresh = model.ui.library.isFresh(id),
+                tag = when {
+                    toggled -> if (isOn(s, id)) "Enabled" else "Disabled"
+                    model.ui.library.isFresh(id) -> "New"
+                    else -> null
+                },
                 badges = {
                     problems(s, id).forEach { problem ->
                         Tooltip(
@@ -599,12 +601,7 @@ private fun LibraryCell(
                             else
                                 LibraryMenu({
                                     listOf(MenuEntry.Heading(problem.text)) +
-                                        problemFixes(model.store.state.value, id, problem).map { fix
-                                            ->
-                                            MenuEntry.Item(fix.label, icon = fixIcon(fix), danger = fix.danger) {
-                                                model.perform(fix.action)
-                                            }
-                                        }
+                                        fixItems(model, s, id, problem)
                                 }) { open ->
                                     Badge(
                                         problem.text,
@@ -625,7 +622,7 @@ private fun LibraryCell(
             LibrarySize(nomad.core.rules.librarySizeKb(s, id)?.let(::size) ?: "—", Modifier.fillMaxWidth())
         "date" -> TableValue(if (mod.updated == null) "—" else ago(updOf(s, id)))
         "menu" ->
-            LibraryMenu({ modItems(model, model.store.state.value, id) }) {
+            LibraryMenu({ modItems(model, s, id) }) {
                 IconButton(NnIcons.more, "More", it, small = true)
             }
     }
@@ -647,21 +644,11 @@ private fun PlaceholderCell(s: AppState, id: String, column: String) {
 @Composable
 private fun LibraryVersion(s: AppState, id: String) {
     val model = LocalApp.current
-    val downloads by
-        remember(model, id) {
-                model.store.state
-                    .map { state ->
-                        state.downloads.firstOrNull {
-                            it.id == id && it.percent < 100 && it.error == null
-                        }
-                    }
-                    .distinctUntilChanged()
-            }
-            .collectAsState(
-                model.store.state.value.downloads.firstOrNull {
-                    it.id == id && it.percent < 100 && it.error == null
-                }
-            )
+    val downloads by key(s.profileId) {
+        fun download(state: AppState) = activeModDownload(state, id, s.profileId)
+        remember(model, id) { model.store.state.map(::download).distinctUntilChanged() }
+            .collectAsState(download(model.store.state.value))
+    }
     val version = verOf(s, id).orEmpty().let { if (it == "takeover") "From game folder" else it }
     val nextVersion = availableVersion(s, id)?.version
     val c = LocalNnTheme.current.colors
@@ -679,7 +666,7 @@ private fun LibraryVersion(s: AppState, id: String) {
                     Modifier,
                     onClick = {
                         model.ui.library.seen(id)
-                        model.store.update(id)
+                        model.store.update(id, s.profileId)
                     },
                 ) { modifier, _, _ ->
                     Row(
@@ -721,23 +708,20 @@ private fun LibraryVersion(s: AppState, id: String) {
     }
 }
 
-/**
- * The word New, inverted in the theme's strong colour so it stands out without meaning anything
- * else: orange means updates, olive means on, yellow means a warning.
- */
+/** One neutral tag beside the name. Reserve orange for updates and yellow for warnings. */
 @Composable
-private fun NewTag() {
+private fun LibraryTag(text: String) {
     val c = LocalNnTheme.current.colors
     Box(
         Modifier.background(c.strong, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 1.dp)
     ) {
-        Label("New", color = c.strongInk, size = 11.5f, weight = 650, maxLines = 1)
+        Label(text, color = c.strongInk, size = 11.5f, weight = 650, maxLines = 1)
     }
 }
 
 @Composable
-private fun LibraryNameCell(name: String, fresh: Boolean = false, badges: @Composable RowScope.() -> Unit) {
+private fun LibraryNameCell(name: String, tag: String?, badges: @Composable RowScope.() -> Unit) {
     val c = LocalNnTheme.current.colors
     val off = LocalTableOff.current
     BoxWithConstraints {
@@ -753,13 +737,14 @@ private fun LibraryNameCell(name: String, fresh: Boolean = false, badges: @Compo
                 weight = if (off) 400 else 600,
                 maxLines = 1,
             )
-            // A mod added a moment ago has a New tag.
-            if (fresh) NewTag()
             Row(
                 Modifier.widthIn(max = badgeWidth),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
-                content = badges,
-            )
+            ) {
+                if (tag != null) LibraryTag(tag)
+                badges()
+            }
         }
     }
 }
@@ -767,14 +752,14 @@ private fun LibraryNameCell(name: String, fresh: Boolean = false, badges: @Compo
 @Composable
 private fun LibraryProfileButton(name: String, onClick: () -> Unit) {
     val c = LocalNnTheme.current.colors
-    Tooltip("Use another profile, or change this one") {
+    Tooltip("View another profile or change $name") {
         control(Modifier, onClick = onClick) { modifier, _, _ ->
             Row(
-                modifier.height(28.dp).padding(horizontal = 11.dp),
+                modifier.height(28.dp).widthIn(max = 200.dp).padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Label(name, color = c.text2, weight = 500)
+                Label(name, Modifier.weight(1f, fill = false), color = c.text2, weight = 500, maxLines = 1)
                 Icon(NnIcons.chevd, color = c.text2)
             }
         }

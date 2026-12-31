@@ -53,7 +53,8 @@ class RightClickMenusTest {
 
     @Test
     fun selectionMenuActsOnEverySelectedMod() {
-        DialogScene("page=library").use { d ->
+        // Keep both rows in view when they move below the Disabled divider.
+        DialogScene("page=library", height = 1200).use { d ->
             val picked = setOf("autopilot", "better-flares")
             fun on() = picked.filter { isOn(d.store.state.value, it) }.toSet()
             d.click("Select Autopilot Hold")

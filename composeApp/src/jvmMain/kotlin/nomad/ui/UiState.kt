@@ -73,6 +73,10 @@ class UiState {
 
     val browse = BrowseView()
     val library = LibraryView()
+    /** Null follows the profile in use. Browsing another profile never changes the store. */
+    var libraryProfileId by mutableStateOf<String?>(null)
+    /** The selection survives page changes, but never a change of Library profile. */
+    var selectionProfileId by mutableStateOf<String?>(null)
     val settings = SettingsView()
     val palette = PaletteView()
 

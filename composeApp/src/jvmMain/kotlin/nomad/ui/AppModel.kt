@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import nomad.core.agent.AgentAccess
 import nomad.core.model.ActionKind
+import nomad.core.model.AppState
 import nomad.core.model.UiAction
 import nomad.core.store.AppStore
 
@@ -168,6 +169,7 @@ class AppModel(
     /** [profileId] is the profile a profile dialog acts on; null means the profile in use. */
     fun openOverlay(kind: String, profileId: String? = null) {
         if (!store.state.value.firstStart.complete && kind != "first") return
+        if (profileId != null && store.state.value.profiles.none { it.id == profileId }) return
         if (kind == "graph" && ui.panel == null) return
         ui.overlayProfileId = profileId
         val layer = overlayFactories[kind]?.invoke(this) ?: return
@@ -187,7 +189,7 @@ class AppModel(
         ui.importFile = null
     }
 
-    fun acceptFiles(files: List<File>) {
+    fun acceptFiles(files: List<File>, profileId: String = editingState().profileId) {
         ui.dragging = false
         files.forEach { file ->
             val name = file.name.lowercase()
@@ -198,7 +200,7 @@ class AppModel(
                     openOverlay("import")
                 }
                 file.extension.lowercase() in listOf("dll", "zip", "7z") ->
-                    store.addLocal(file.absolutePath)
+                    store.addLocal(file.absolutePath, profileId)
                 else -> notify("NOMAD cannot use ${nomad.core.rules.shortName(file.name)}")
             }
         }
@@ -331,12 +333,35 @@ class AppModel(
             }
     }
 
-    fun useProfile(id: String) {
+    /** A read-only view for Library rules, falling back when the profile is removed or hidden. */
+    internal fun libraryState(active: AppState = store.state.value): AppState {
+        val id = ui.libraryProfileId ?: return active
+        if (!active.settings.bool("showProfiles") || active.profiles.none { it.id == id }) return active
+        return active.profileView(id)
+    }
+
+    /** The panel, command search and file drops also work outside the Library. */
+    internal fun editingState(active: AppState = store.state.value) =
+        if (ui.page == Page.Library) libraryState(active) else active
+
+    fun viewProfile(id: String) {
+        val active = store.state.value
+        if (active.profiles.none { it.id == id }) return
+        ui.libraryProfileId = id.takeUnless { it == active.profileId }
+        ui.selectionProfileId = id
         ui.library.selection = emptySet()
         ui.library.anchorId = null
         ui.library.focusedId = null
-        store.useProfile(id)
         ui.go(Page.Library)
+    }
+
+    fun useProfile(id: String) {
+        store.useProfile(id)
+        if (store.state.value.profileId == id) viewProfile(id)
+    }
+
+    fun copyProfile(id: String) {
+        viewProfile(store.copyProfile(id))
     }
 
     fun importPack() {
@@ -375,9 +400,9 @@ class AppModel(
         }
     }
 
-    fun openModFolder(id: String) {
+    fun openModFolder(id: String, profileId: String) {
         val disk = store.io.modStore as? nomad.core.io.real.RealModStore
-        val version = nomad.core.rules.verOf(store.state.value, id)
+        val version = nomad.core.rules.verOf(store.state.value, id, profileId)
         openPath(if (disk != null && version != null) disk.version(id, version).toFile() else null)
     }
 
@@ -415,14 +440,15 @@ class AppModel(
 
     /** Runs the action of a toast (Undo, "What's new"...) and follows its UI target. */
     fun runToast(id: Long) {
-        store.runToast(id)?.let(::perform)
+        store.runToast(id)?.let { perform(it, store.state.value.profileId) }
     }
 
     /**
      * Follows a UI target that the core hands back (toast actions, command search, problem fixes).
      * The shell completes this list; pages may add the kinds they own.
      */
-    fun perform(action: UiAction) {
+    fun perform(action: UiAction, profileId: String = editingState().profileId) {
+        if (!canPerform(action, profileId)) return
         when (action.kind) {
             ActionKind.RETRYAPPLY -> store.retryApply()
             ActionKind.OPENMOD ->
@@ -445,21 +471,22 @@ class AppModel(
                 ui.settings.scope = "all"
                 ui.settings.query = ""
             }
-            ActionKind.USEPROFILE -> action.id?.let { useProfile(it) }
-            ActionKind.INSTALL -> action.id?.let(store::install)
-            ActionKind.UPDATE -> action.id?.let(store::update)
+            ActionKind.USEPROFILE -> action.id?.let(::viewProfile)
+            ActionKind.INSTALL -> action.id?.let { store.install(it, p = profileId) }
+            ActionKind.UPDATE -> action.id?.let { store.update(it, profileId) }
             ActionKind.REPAIR,
-            ActionKind.REPAIRPROBLEM -> action.id?.let(store::repair)
+            ActionKind.REPAIRPROBLEM -> action.id?.let {
+                store.repair(it, fromProblem = action.kind == ActionKind.REPAIRPROBLEM, p = profileId)
+            }
             ActionKind.REPLACEFILE -> action.id?.let(::replaceLocal)
-            ActionKind.TURNON -> action.id?.let { store.setOn(listOf(it), true) }
-            ActionKind.TURNOFF -> action.id?.let { store.setOn(listOf(it), false) }
-            ActionKind.PALETTETOGGLE -> action.id?.let(store::paletteToggle)
+            ActionKind.TURNON -> action.id?.let { store.setOn(listOf(it), true, profileId) }
+            ActionKind.TURNOFF -> action.id?.let { store.setOn(listOf(it), false, profileId) }
+            ActionKind.PALETTETOGGLE -> action.id?.let { store.paletteToggle(it, profileId) }
             ActionKind.UNINSTALL -> action.id?.let { store.uninstall(listOf(it)) }
             ActionKind.PLAY -> store.play()
             ActionKind.LOOKFORUPDATES -> store.lookForUpdates()
             ActionKind.LIBRARYFILTER -> {
-                ui.go(Page.Library)
-                ui.library.selection = emptySet()
+                viewProfile(profileId)
                 ui.library.filter = action.id ?: action.value ?: "all"
             }
             ActionKind.ADDFILE ->
@@ -469,18 +496,33 @@ class AppModel(
                             "Add a mod from a file",
                             listOf("dll", "zip", "7z"),
                             true,
-                        )
+                        ),
+                        profileId,
                     )
                 }
             ActionKind.OPENGAMEFOLDER -> openPath(store.state.value.game.folder?.let(::File))
             ActionKind.NEWPROFILE -> openOverlay("newprofile")
             ActionKind.IMPORT -> importPack()
-            ActionKind.SHARE,
-            ActionKind.TROUBLE -> openOverlay(action.kind.name.lowercase())
+            ActionKind.SHARE -> openOverlay("share", profileId)
+            ActionKind.TROUBLE -> openOverlay("trouble")
             else -> Unit
         }
     }
+
+    internal fun canPerform(action: UiAction, profileId: String) =
+        when (action.kind) {
+            // A registry refresh can trigger automatic updates in the profile in use.
+            ActionKind.LOOKFORUPDATES, ActionKind.RETRYAPPLY, ActionKind.TROUBLE,
+            ActionKind.REPLACEFILE, ActionKind.UNINSTALL ->
+                profileId == store.state.value.profileId
+            else -> true
+        }
 }
+
+/** Placement errors and the broken-mod test only describe the profile in the game folder. */
+internal fun AppState.profileView(id: String): AppState =
+    if (profileId == id) this
+    else copy(profileId = id, applyProblems = emptyMap(), placementConflicts = emptyMap(), trouble = null)
 
 val LocalOptionalApp = staticCompositionLocalOf<AppModel?> { null }
 

@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -168,8 +171,12 @@ fun AppLayers(model: AppModel) {
         Box(Modifier.fillMaxSize().onKeyEvent(model::shortcut)) {
             ui.overlay?.Content()
             if (ui.dragging || ui.overlayKind == "drop") DropLayer()
+            // Keep Undo and Close above the Library's 36 dp selection bar and its 14 dp margin.
+            val selectionBar = ui.page == Page.Library && ui.library.selection.isNotEmpty()
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).fillMaxWidth(.92f),
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = if (selectionBar) 60.dp else 16.dp)
+                    .fillMaxWidth(.92f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -368,7 +375,12 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
         ui.dismissMenu = dismiss
     }
     val profilesShown = s.settings.general["showProfiles"]?.content != "false"
-    SideEffect { ui.sidebarNames = !narrow && profilesShown }
+    val library = remember(s, ui.libraryProfileId) { model.libraryState(s) }
+    SideEffect {
+        ui.sidebarNames = !narrow && profilesShown
+        // A removed, hidden or newly activated profile no longer needs a separate view.
+        if (library.profileId == s.profileId) ui.libraryProfileId = null
+    }
     // Dragging a profile: the order while the pointer is down, and how far the row is from its slot.
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragDy by remember { mutableStateOf(0f) }
@@ -403,7 +415,7 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
             NnIcons.library,
             narrow,
             ui.page == Page.Library,
-            updates(s).size.takeIf { it > 0 }?.toString(),
+            updates(library).size.takeIf { it > 0 }?.toString(),
         ) {
             go(Page.Library)
         }
@@ -435,6 +447,8 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
                     val menuKey = "profile:${profile.id}"
                     val renaming = ui.renamingProfile == profile.id && !narrow
                     val dragged = dragId == profile.id
+                    val viewed = ui.page == Page.Library && profile.id == library.profileId
+                    val active = profile.id == s.profileId
                     RightClickMenu(
                         { profileItems(model, profile.id) },
                         Modifier.onFocusChanged { focused = it.hasFocus }
@@ -476,28 +490,37 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
                             },
                     ) {
                         Tooltip(
-                            "${profile.name}${if (profile.id == s.profileId) " (in use)" else ""}. Right-click for more."
+                            "${profile.name}${if (active) " (in use)" else ""}. Click to view. Right-click for more."
                         ) {
                             control(
-                                Modifier.fillMaxWidth(),
-                                onClick = { if (!renaming) model.useProfile(profile.id) },
+                                Modifier.fillMaxWidth().semantics {
+                                    selected = viewed
+                                    if (active) stateDescription = "In use"
+                                },
+                                onClick = {
+                                    if (!renaming) {
+                                        model.viewProfile(profile.id)
+                                        if (!inputMode.keyboard) focusShell()
+                                    }
+                                },
                             ) { rowModifier, hover, _ ->
                                 Row(
                                     rowModifier
                                         .height(32.dp)
                                         .background(
-                                            if (hover || dragged) c.raise else Color.Transparent,
+                                            if (viewed) c.raise2 else if (hover || dragged) c.raise else Color.Transparent,
                                             RoundedCornerShape(6.dp),
                                         )
                                         .padding(horizontal = if (narrow) 0.dp else 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement =
+                                        if (narrow) Arrangement.Center else Arrangement.spacedBy(10.dp),
                                 ) {
                                     if (narrow)
                                         Box(
                                             Modifier.size(24.dp)
                                                 .background(
-                                                    if (profile.id == s.profileId) c.onFill
+                                                    if (active) c.onFill
                                                     else Color.Transparent,
                                                     RoundedCornerShape(50),
                                                 )
@@ -507,30 +530,25 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
                                             Label(
                                                 profile.name.take(1).uppercase(),
                                                 color =
-                                                    if (profile.id == s.profileId) c.on
+                                                    if (active) c.cream
+                                                    else if (viewed) c.text
                                                     else c.text2,
                                                 size = 11.5f,
+                                                weight = if (viewed || active) 650 else 500,
                                             )
+                                            if (active)
+                                                Icon(NnIcons.check, Modifier.align(Alignment.BottomEnd)
+                                                    .offset(6.dp, 3.dp).size(14.dp)
+                                                    .background(if (viewed) c.raise2 else c.side, RoundedCornerShape(50)),
+                                                    color = c.on, strokeWidth = 2.5f)
                                         }
                                     else {
                                         Box(
                                             Modifier.size(16.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Box(
-                                                Modifier.size(10.dp)
-                                                    .background(
-                                                        if (profile.id == s.profileId) c.on
-                                                        else Color.Transparent,
-                                                        RoundedCornerShape(50),
-                                                    )
-                                                    .border(
-                                                        1.5.dp,
-                                                        if (profile.id == s.profileId) c.on
-                                                        else c.text3,
-                                                        RoundedCornerShape(50),
-                                                    )
-                                            )
+                                            if (active) Icon(NnIcons.check, color = c.on, strokeWidth = 2.5f)
+                                            else Box(Modifier.size(10.dp).border(1.5.dp, c.text3, RoundedCornerShape(50)))
                                         }
                                         if (renaming)
                                             RenameField(
@@ -545,7 +563,7 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
                                                 profile.name,
                                                 Modifier.weight(1f).onDoubleClick { model.startRename(profile.id) },
                                                 color =
-                                                    if (profile.id == s.profileId) c.text else c.text2,
+                                                    if (viewed || active) c.text else c.text2,
                                                 maxLines = 1,
                                             )
                                         if (renaming) Unit
@@ -602,12 +620,12 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
             if (!narrow) {
                 if (s.settings.bool("showProfiles"))
                     Box {
-                        Tooltip("Use another profile, or change this one") {
+                        Tooltip("Play uses ${s.profile().name}. View profiles or change this one.") {
                             Row(
                                 Modifier.fillMaxWidth().clickable { open("playwith") },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Label(s.profile().name, Modifier.padding(end = 5.dp), weight = 600)
+                                Label(s.profile().name, Modifier.weight(1f, fill = false).padding(end = 5.dp), weight = 600, maxLines = 1)
                                 Icon(NnIcons.chevd)
                             }
                         }
@@ -650,7 +668,7 @@ private fun Sidebar(model: AppModel, narrow: Boolean, width: Dp, focusShell: () 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                     Box(Modifier.weight(1f)) {
                         Tooltip(
-                            "Start Nuclear Option (Ctrl Enter)" +
+                            "Start Nuclear Option" + (if (profilesShown) " with ${s.profile().name}" else "") + " (Ctrl Enter)" +
                                 if (narrow) ". Right-click for more." else ""
                         ) {
                             control(Modifier.fillMaxWidth(), onClick = { model.store.play() }) {
@@ -767,8 +785,14 @@ private fun DownloadQueue(model: AppModel, narrow: Boolean) {
                 }
                 if (s.downloads.isEmpty()) Label("No downloads.", color = c.text3)
                 s.downloads.asReversed().forEach { d ->
-                    val source = remember(d.id) { MutableInteractionSource() }
+                    val source = remember(d.id, d.profile, d.version) { MutableInteractionSource() }
                     val hovered by source.collectIsHoveredAsState()
+                    val profileName = s.profiles.find { it.id == d.profile }?.name ?: "Deleted profile"
+                    val showProfile = s.profiles.size > 1 || d.profile != s.profileId
+                    val showVersion = s.downloads.any {
+                        it.id == d.id && it.profile == d.profile && it.version != d.version
+                    }
+                    val title = if (showVersion) "${s.mod(d.id).name} ${d.version}" else s.mod(d.id).name
                     Row(
                         Modifier.fillMaxWidth()
                             .hoverable(source)
@@ -781,7 +805,10 @@ private fun DownloadQueue(model: AppModel, narrow: Boolean) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ModTile(d.id, s.mod(d.id).name, s.mod(d.id).demoPicture, TileSize.Small)
-                        Label(s.catalog.find { it.id == d.id }?.name ?: d.id, Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Label(title, maxLines = 2)
+                            if (showProfile) Label(profileName, color = c.text3, size = 12f, maxLines = 1)
+                        }
                         Label(
                             when (d.status) {
                                 DownloadStatus.FAILED -> "Failed"
@@ -805,11 +832,13 @@ private fun DownloadQueue(model: AppModel, narrow: Boolean) {
                             IconButton(
                                 NnIcons.x,
                                 if (d.status == DownloadStatus.FAILED) "Remove from the list"
+                                else if (showProfile) "Cancel $title in $profileName"
+                                else if (showVersion) "Cancel $title"
                                 else "Cancel",
                                 {
                                     if (d.status == DownloadStatus.FAILED)
                                         model.store.removeFailedDownload(d)
-                                    else model.store.cancelDownload(d.id)
+                                    else model.store.cancelDownload(d.id, d.profile, d.version)
                                 },
                                 small = true,
                             )
@@ -976,10 +1005,7 @@ internal fun profileItems(model: AppModel, id: String): List<MenuEntry> = buildL
         MenuEntry.Item(
             "Make a copy",
             icon = NnIcons.copy,
-            action = {
-                model.store.copyProfile(id)
-                model.ui.go(Page.Library)
-            },
+            action = { model.copyProfile(id) },
         )
     )
     add(

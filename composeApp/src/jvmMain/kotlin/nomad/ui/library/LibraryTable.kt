@@ -24,7 +24,7 @@ import nomad.ui.theme.LocalNnTheme
 /** Kit table primitives, with a scrollable footline as in the mock's .scroll container. */
 @Composable
 internal fun LibraryTable(
-    keys: List<String>,
+    visibleIds: List<String>,
     modifier: Modifier,
     selection: RowSelection<String>,
     state: LazyListState,
@@ -32,7 +32,7 @@ internal fun LibraryTable(
     isOff: (String) -> Boolean,
     /** A mod that is not installed yet: it cannot be selected and opens only its details. */
     isPlaceholder: (String) -> Boolean = { false },
-    groups: List<LibraryModGroup>? = null,
+    groups: List<LibraryModGroup>,
     collapsedGroups: Set<String> = emptySet(),
     onToggleGroup: (String) -> Unit = {},
     header: @Composable (String) -> Unit,
@@ -43,12 +43,7 @@ internal fun LibraryTable(
     val model = LocalApp.current
     val focus = remember { FocusRequester() }
     val c = LocalNnTheme.current.colors
-    val visibleKeys =
-        remember(keys, groups, collapsedGroups) {
-            if (groups == null) keys
-            else groups.filter { it.key !in collapsedGroups }.flatMap { it.ids }
-        }
-    LaunchedEffect(visibleKeys) { selection.retain(visibleKeys.toSet()) }
+    LaunchedEffect(visibleIds) { selection.retain(visibleIds.toSet()) }
     DisposableEffect(model) { onDispose { model.ui.libraryTableFocused = false } }
     BoxWithConstraints(
         modifier
@@ -71,55 +66,55 @@ internal fun LibraryTable(
                     TableCells(LibraryColumns, narrow, header)
                 }
             }
-            if (groups == null) {
-                items(keys, key = { it }) { key ->
-                    LibraryTableRowItem(
-                        key = key,
-                        visibleKeys = visibleKeys,
-                        narrow = narrow,
-                        focus = focus,
-                        selection = selection,
-                        isOff = isOff,
-                        isPlaceholder = isPlaceholder,
-                        onOpen = onOpen,
-                        cell = cell,
-                        rowMenu = rowMenu,
-                    )
-                }
-            } else {
-                groups.forEach { group ->
-                    val collapsed = group.key in collapsedGroups
+            groups.forEach { group ->
+                val collapsed = group.collapsible && group.key in collapsedGroups
+                if (group.label.isNotEmpty()) {
                     item(key = "group:${group.key}") {
-                        GroupHeaderRow(
-                            label = group.label,
-                            count = group.ids.size,
-                            collapsed = collapsed,
-                            onClick = {
-                                focus.requestFocus()
-                                onToggleGroup(group.key)
-                            },
-                        )
-                    }
-                    if (!collapsed) {
-                        items(group.ids, key = { it }) { key ->
-                            LibraryTableRowItem(
-                                key = key,
-                                visibleKeys = visibleKeys,
-                                narrow = narrow,
-                                focus = focus,
-                                selection = selection,
-                                isOff = isOff,
-                                isPlaceholder = isPlaceholder,
-                                onOpen = onOpen,
-                                cell = cell,
-                                rowMenu = rowMenu,
+                        if (group.collapsible)
+                            GroupHeaderRow(
+                                label = group.label,
+                                count = group.ids.size,
+                                collapsed = collapsed,
+                                onClick = {
+                                    focus.requestFocus()
+                                    onToggleGroup(group.key)
+                                },
                             )
-                        }
+                        else SectionDivider(group.label, group.ids.size)
+                    }
+                }
+                if (!collapsed) {
+                    items(group.ids, key = { it }) { key ->
+                        LibraryTableRowItem(
+                            key = key,
+                            visibleKeys = visibleIds,
+                            narrow = narrow,
+                            focus = focus,
+                            selection = selection,
+                            isOff = isOff,
+                            isPlaceholder = isPlaceholder,
+                            onOpen = onOpen,
+                            cell = cell,
+                            rowMenu = rowMenu,
+                        )
                     }
                 }
             }
             item(key = "library-footline") { footer() }
         }
+    }
+}
+
+@Composable
+private fun SectionDivider(label: String, count: Int) {
+    val c = LocalNnTheme.current.colors
+    Row(
+        Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Label("$label ($count)", color = c.text2, size = 12f, weight = 500, maxLines = 1)
+        Spacer(Modifier.weight(1f).height(1.dp).background(c.line))
     }
 }
 
@@ -198,7 +193,7 @@ private fun LibraryTableRowItem(
                 focus.requestFocus()
                 if (isPlaceholder(key)) onOpen(key)
                 else if (shift || ctrl)
-                    selection.select(visibleKeys.filterNot(isPlaceholder), key, shift, ctrl = true)
+                    selection.select(visibleKeys, key, shift, ctrl = true)
                 else {
                     selection.activate(key)
                     onOpen(key)
